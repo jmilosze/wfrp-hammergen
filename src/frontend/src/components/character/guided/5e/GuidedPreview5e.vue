@@ -14,7 +14,7 @@ import {
   guidedTalentsContext5e,
   guidedTrappingsContext5e,
 } from "@/services/wh/character/generation/5e/guided5e.ts";
-import { guidedSpeciesTalents5e, speciesTalentRows5e } from "@/services/wh/character/generation/5e/talents5e.ts";
+import { guidedSpeciesTalents, speciesTalentRows } from "@/services/wh/character/generation/shared/talents.ts";
 
 // The character so far, beside the step: only what the player chose or rolled, with the bonuses the
 // rolls earned (Fortune for the species roll, level 2 trappings for the career roll, Fate for Oh Fickle Fate), and the
@@ -42,9 +42,9 @@ const careerSkills = computed(() =>
 const talentName = (id: string) => props.context.talents.find((x) => x.id === id)?.name ?? id;
 // The species talents settled so far (a choice, a group's member or a Random Talent not yet made is left out).
 const speciesTalents = computed(() =>
-  guidedSpeciesTalents5e(
-    speciesTalentRows5e(props.state.talents, guidedTalentsContext5e(props.state, props.context)),
-  ).map(talentName),
+  guidedSpeciesTalents(speciesTalentRows(props.state.talents, guidedTalentsContext5e(props.state, props.context))).map(
+    talentName,
+  ),
 );
 const careerTalent = computed(() =>
   props.state.talents.career === null ? null : talentName(props.state.talents.career),

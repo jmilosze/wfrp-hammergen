@@ -4,13 +4,12 @@ import IconButton from "@/components/ui/IconButton.vue";
 import FormCheckbox from "@/components/form/FormCheckbox.vue";
 import { getAttributeValue } from "@/services/wh/core/attributes.ts";
 import {
-  careerGroupMembers5e,
   careerSkillAdvanceLimit5e,
-  concreteCareerSkills5e,
   CREATION_CAREER_SKILL_ADVANCES_5E,
   guidedSpeciesSkills5e,
   SPECIES_SKILL_COUNT_5E,
 } from "@/services/wh/character/generation/5e/skills5e.ts";
+import { careerGroupMembers, concreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
 import { ADVANCE_POINTS_5E } from "@/services/wh/character/generation/5e/experience5e.ts";
 import {
   guidedAttributes5e,
@@ -30,7 +29,7 @@ const g = computed(() => state.value.skills);
 const sctx = computed(() => guidedSkillsContext5e(state.value, props.context));
 const attributes = computed(() => guidedAttributes5e(state.value));
 const speciesPoints = computed(() => guidedSpeciesSkills5e(g.value, sctx.value));
-const careerSkills = computed(() => concreteCareerSkills5e(g.value, sctx.value));
+const careerSkills = computed(() => concreteCareerSkills(g.value.specialisations, sctx.value));
 const speciesCount = computed(() => Object.keys(g.value.species).length);
 const speciesTarget = computed(() => Math.min(SPECIES_SKILL_COUNT_5E, sctx.value.speciesSkills.length));
 const advancesUsed = computed(() => Object.values(g.value.advances).reduce((sum, x) => sum + x, 0));
@@ -100,7 +99,7 @@ function addAdvance(skill: string, delta: number) {
 
 // A career group's specialisations, by name, without skills the career lists or other groups took.
 const careerMembers = (group: string) =>
-  careerGroupMembers5e(g.value, sctx.value, group).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  careerGroupMembers(g.value.specialisations, sctx.value, group).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
 
 // The rows of the career skills: a group row's skill is its specialisation, null until one is picked.
 const careerRows = computed(() =>

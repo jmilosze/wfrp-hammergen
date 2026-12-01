@@ -7,7 +7,8 @@ import SheetCell from "@/components/sheet/SheetCell.vue";
 import { printSpeciesWithRegion, SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { getMovement5e, SPECIES_5E } from "@/services/wh/character/rules/rules5e.ts";
 import { getFateFortune5e } from "@/services/wh/character/generation/5e/fate5e.ts";
-import { rollSpecies5e, speciesFortuneBonus5e } from "@/services/wh/character/generation/5e/species5e.ts";
+import { speciesFortuneBonus5e } from "@/services/wh/character/generation/5e/species5e.ts";
+import { rollSpecies } from "@/services/wh/character/generation/shared/species.ts";
 import { GuidedContext5e, GuidedState5e, guidedSpecies5e } from "@/services/wh/character/generation/5e/guided5e.ts";
 import { RANDOM_TALENT, speciesTalentEntries } from "@/services/wh/character/generation/shared/talents.ts";
 
@@ -35,7 +36,7 @@ const rollText = computed(() =>
 );
 
 function roll() {
-  state.value.speciesRolls = [...state.value.speciesRolls, rollSpecies5e()];
+  state.value.speciesRolls = [...state.value.speciesRolls, rollSpecies()];
 }
 
 function keep() {

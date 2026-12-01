@@ -1,4 +1,5 @@
-// Generation data (species skills/talents, Random Talents, class trappings) served by the API per edition.
+// Generation data (species skills/talents, Random Talents, class trappings, career tables) served by the API per
+// edition.
 import { RandomTalents } from "./talents.ts";
 import { RollTable } from "./rollTables.ts";
 import { AxiosInstance } from "axios";
@@ -11,13 +12,13 @@ export interface GenerationProps {
   // Not every species has generation data, so lookups may return undefined.
   speciesTalents: Partial<Record<string, string[]>>;
   speciesSkills: Partial<Record<string, string[]>>;
+  // The Random Class and Career Table of each species the Species Table gives (ids are careers).
+  careerTable: Partial<Record<string, RollTable>>;
 }
 
-// 5e generation data adds each species' fluent languages (+30 each) and each species' Random Class and Career Table
-// (ids are careers).
+// 5e generation data adds each species' fluent languages (+30 each).
 export interface GenerationProps5e extends GenerationProps {
   speciesLanguages: Partial<Record<string, string[]>>;
-  careerTable: Partial<Record<string, RollTable>>;
 }
 
 export async function getGenerationProps(axiosInstance: AxiosInstance): Promise<GenerationProps> {

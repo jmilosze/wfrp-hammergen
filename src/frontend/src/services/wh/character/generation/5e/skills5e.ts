@@ -4,12 +4,13 @@ import { Skill } from "@/services/wh/content/skill.ts";
 import { GenerationProps5e } from "@/services/wh/character/generation/shared/generationProps.ts";
 import { selectRandom, SelectRandomFn } from "@/utils/random.ts";
 import { fillUpIdNumberRecord } from "@/utils/idNumber.ts";
+import { EntityGroupMap, GroupPicker, resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import {
-  availableMembers,
-  EntityGroupMap,
-  GroupPicker,
-  resolveEntityGroups,
-} from "@/services/wh/character/generation/shared/groups.ts";
+  CareerSkillsContext,
+  concreteCareerSkills,
+  fitSpecialisations,
+  specialisationsSettled,
+} from "@/services/wh/character/generation/shared/skills.ts";
 import { isEqualEntity } from "@/utils/equal.ts";
 import { ADVANCE_POINTS_5E } from "./experience5e.ts";
 
@@ -118,32 +119,9 @@ export function newGuidedSkills5e(): GuidedSkills5e {
 
 // What the skills step works with: the species' skill list and fluent languages, the career's level 1 skills and the
 // skill groups.
-export interface SkillsContext5e {
+export interface SkillsContext5e extends CareerSkillsContext {
   speciesSkills: string[];
   speciesLanguages: string[];
-  level1Skills: string[];
-  skillGroupMap: EntityGroupMap;
-}
-
-// The level 1 career skills with their groups settled; a group without a specialisation yet is left out.
-export function concreteCareerSkills5e(g: GuidedSkills5e, context: SkillsContext5e): string[] {
-  return [
-    ...new Set(
-      context.level1Skills
-        .map((id) => (id in context.skillGroupMap ? (g.specialisations[id] ?? "") : id))
-        .filter((id) => id !== ""),
-    ),
-  ];
-}
-
-// The specialisations a career group skill can take: not a skill the career lists itself, nor one another group took (as
-// the generator settles them).
-export function careerGroupMembers5e(g: GuidedSkills5e, context: SkillsContext5e, group: string): string[] {
-  const listed = context.level1Skills.filter((id) => !(id in context.skillGroupMap));
-  const taken = Object.entries(g.specialisations)
-    .filter(([other]) => other !== group)
-    .map(([, pick]) => pick);
-  return availableMembers(context.skillGroupMap, group, [...listed, ...taken]);
 }
 
 // The languages and species skills with their points.
@@ -167,16 +145,8 @@ export function fitGuidedSkills5e(g: GuidedSkills5e, context: SkillsContext5e): 
   const species = Object.fromEntries(
     Object.entries(g.species).filter(([entry, pick]) => speciesPickFits(entry, pick, context)),
   );
-  const specialisations = Object.fromEntries(
-    Object.entries(g.specialisations).filter(
-      ([group, pick]) =>
-        context.level1Skills.includes(group) &&
-        group in context.skillGroupMap &&
-        careerGroupMembers5e(g, context, group).includes(pick),
-    ),
-  );
-  const fitted = { species: species, specialisations: specialisations, advances: {} };
-  const careerSkills = concreteCareerSkills5e(fitted, context);
+  const fitted = { species: species, specialisations: fitSpecialisations(g.specialisations, context), advances: {} };
+  const careerSkills = concreteCareerSkills(fitted.specialisations, context);
   const speciesSkills = guidedSpeciesSkills5e(fitted, context);
   const advances: Record<string, number> = {};
   for (const [skill, count] of Object.entries(g.advances)) {
@@ -192,8 +162,7 @@ export function fitGuidedSkills5e(g: GuidedSkills5e, context: SkillsContext5e): 
 // career group skill specialised, and the eight career Advances spent.
 export function guidedSkillsValid5e(g: GuidedSkills5e, context: SkillsContext5e): boolean {
   const picks = Object.values(g.species);
-  const careerSkills = concreteCareerSkills5e(g, context);
-  const groupsSettled = context.level1Skills.every((id) => !(id in context.skillGroupMap) || id in g.specialisations);
+  const careerSkills = concreteCareerSkills(g.specialisations, context);
   const speciesSkills = guidedSpeciesSkills5e(g, context);
   const room = careerSkills.reduce((sum, skill) => sum + careerSkillAdvanceLimit5e(speciesSkills, skill), 0);
   const advances = Object.values(g.advances).reduce((sum, x) => sum + x, 0);
@@ -202,7 +171,7 @@ export function guidedSkillsValid5e(g: GuidedSkills5e, context: SkillsContext5e)
     picks.length === Math.min(SPECIES_SKILL_COUNT_5E, context.speciesSkills.length) &&
     picks.every((x) => x !== "") &&
     new Set(picks).size === picks.length &&
-    groupsSettled &&
+    specialisationsSettled(g.specialisations, context) &&
     advances === Math.min(CREATION_CAREER_SKILL_ADVANCES_5E, room)
   );
 }

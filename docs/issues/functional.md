@@ -31,6 +31,19 @@ Feature · 2026-10-10
 
 Check how 4e supplement careers, species and qualities map to 5e (5e rulebook appendix on compatibility) and whether some should get 5e versions. Today 5e characters can use them through "Allow 4e content". Rule for adding 5e versions: link (add a 5e variant to the 4e document) only when the match is clearly 1-to-1; otherwise create a new 5e-only document.
 
+### HG-76 4e careers in 5e generated and guided characters
+Frontend · 2026-12-01
+
+The 5e generator and guided creation use 5e content only, even when the character allows 4e content. Let them offer 4e careers that have no 5e version (113 public ones, 110 with a level 1; Gnome- and Ogre-only careers drop out by species) when Allow 4e content is on. 4e careers can only be chosen: the career table roll stays 5e, so they never get the roll bonus. The 5e rules (characteristics, skill Advances, talents, levels 2–4, tracker ticks, XP) work on 4e careers unchanged. To do (local snapshot counts, 2026-12-01):
+- The built character must keep `allow4e`: `generateCharacter5e` and `buildCharacter5e` make a new character with it off, and the result replaces the sheet. This is already a bug: ticking Allow 4e on a new character and then generating unticks it.
+- The Allow 4e checkbox is on the sheet, below the Quick start strip, and hidden while guided creation is open. Proposed: the same one-way checkbox (with its confirmation) beside the generator's career select and in the guided career step, setting the same flag.
+- Pass the 5e content plus 4e content that has no 5e version (`withAllowed`) for careers, skills, talents and items, and wait for the 4e lists to load. Today `rollCareerTrappings` silently drops trappings that aren't in the list (154 entries of 43 4e-only items in 45 careers); 4e-only talents (50, in 49 careers, e.g. Tireless, Crew Commander) and skills (37, in 38 careers) would show as ids and have no max rank.
+- Resolve group skills and talents from 5e content only. From the combined lists, 5e careers and species would get 4e-only specialisations: Sail gains 18 ships, Melee gains Parry, Perform gains Card Tricks.
+- Mark 4e careers in the career selects (4e "Sailor" and 5e "Sailor" share a name).
+- Seafarer: 9 of these careers are class Seafarer, which has no class trappings in `generationProps5e`. Proposed: none for now.
+- Known quirks that stay: 4e "X or Y" skills (e.g. "Lore - Local or Politics", "Melee - Basic or Two-Handed") come as 4e skills; modifiers of 4e talents are not applied (the sheet warns).
+- Update the 5e generator help ("using 5e content only"), the comments in `EditCharacter5e.vue`, `docs/architecture.md` and the Updates page.
+
 ### HG-75 5e variants for Temple of Spite content
 Feature · 2026-11-17
 
@@ -65,11 +78,6 @@ Frontend + Backend + Data · 2026-10-16
 Data · 2026-11-16
 
 The 20 public per-trade 4e trappings ("Trade Tools - …", "Workshop - …", "Library - Magic") are replaced by the generic Trade Tools, Workshop and Holding with the trade as note (HG-40, HG-59; their 5e variants were removed on 2026-10-25, HG-60). No public career refers to them any more, but 459 characters of 214 users still have them (675 entries in the local snapshot, 2026-11-16). Migrate those character entries to the generic trapping with the trade as value (keeping number, place and any existing note), then delete the 20 documents. Writes to users' characters: plan it first, back up production.
-
-### HG-43 Guided character creation for 4e
-Frontend · 2026-10-16
-
-Today a 4e character is either filled in by hand or generated in one go (`generation/4e/generator4e.ts`, species and career chosen in the form). Add a step-by-step creator that follows the 4e rulebook's character creation chapter: species, class and career, characteristics with Fate/Resilience and extra points, species and career skills and talents, trappings, details, ambitions. Each step offers rolling or choosing as the book does, including the bonus XP for keeping random results, and the player's choices within the rules (e.g. which skills get the Advances). The result is a normal character that opens in the editor. Reuse the generator's steps and data (`generationProps`) instead of a second copy of the rules, as 5e guided creation does (in production 2026-10-25): split the 4e-only generator steps into options, random choice and apply, add a 4e `creation4e.ts` (choices and build) and `guided4e.ts` (state, step checks, revalidation after going back) on the pattern of the 5e ones, and reuse `components/wizard/WizardFrame.vue` (steps, back, help and preview slots) and `composables/leaveWarning.ts`. 4e rolls give bonus XP instead of Fate and Fortune.
 
 ### HG-52 Rune Axe for the 5e Daemon Slayer
 Data · 2026-10-19
