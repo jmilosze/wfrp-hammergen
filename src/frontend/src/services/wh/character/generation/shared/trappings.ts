@@ -1,6 +1,13 @@
 // Class trappings from the generation data (choices like "A,B" and quantities like "1d10") and career trappings and
-// money from the career levels (HG-40).
-import { Career, CareerLevel, GenerationLevel } from "@/services/wh/content/career.ts";
+// money from the career levels (HG-40), at random and in guided creation.
+import {
+  Career,
+  CareerClass,
+  CareerLevel,
+  GenerationLevel,
+  StatusStanding,
+  StatusTier,
+} from "@/services/wh/content/career.ts";
 import { Item } from "@/services/wh/content/item.ts";
 import { CareerMoney, CareerTrappingEntry } from "@/services/wh/content/careerTrapping.ts";
 import { GenerationProps } from "./generationProps.ts";
@@ -142,4 +149,205 @@ export function populateClassItems(
     return;
   }
   fillUp(character.carriedItems, generateClassItems(selectedCareer, generationProps, rollDiceFn, selectRandomFn));
+}
+
+type Coins = [number, number, number];
+type CareerItems = { carried: IdNumberValue[]; stored: IdNumberValue[] };
+
+// An edition's starting wealth by status.
+export type WealthRollFn = (status: StatusTier, standing: StatusStanding, rollDiceFn: RollDiceFn) => Coins;
+
+// The trappings step of guided creation (both editions): the class trappings, the career's level 1 trappings and
+// money, the level 2 bonus trappings of a 5e career roll, and the starting wealth. Every roll is made once, when it
+// first shows, and kept. Picks and rolls are kept by what they are for (the class, the career and its
+// entry), so a change of career shows that career's own picks and never rolls anything twice.
+export interface GuidedTrappings {
+  // The option taken of each entry with a choice: "<class>:<entry>" for class trappings, "<career>:<level>:<entry>"
+  // for career trappings.
+  options: Record<string, number>;
+  // The level 2 bonus trappings taken (p. 36): "<career>:entry:<index>" or "<career>:money:<index>".
+  bonus: string[];
+  // The rolls: class options ("<class>:<entry>:<option>"), career options ("<career>:<level>:<entry>:<option>"),
+  // money ("<career>:1" for level 1, "<career>:money:<index>" for a level 2 item) and wealth ("<career>:wealth").
+  rolledClass: Record<string, IdNumberValue[]>;
+  rolledCareer: Record<string, CareerItems>;
+  rolledCoins: Record<string, Coins>;
+}
+
+export function newGuidedTrappings(): GuidedTrappings {
+  return { options: {}, bonus: [], rolledClass: {}, rolledCareer: {}, rolledCoins: {} };
+}
+
+// What the trappings step works with: the career, its class trappings, the items, how many level 2 trappings the
+// career roll gives (5e) and the edition's starting wealth.
+export interface TrappingsContext {
+  career: Career | null;
+  classEntries: ClassTrappingEntry[];
+  items: Item[];
+  bonusTrappings: number;
+  rollWealth: WealthRollFn;
+}
+
+// The option of an entry: its only one, or the one taken; null while not taken.
+function optionOf(entry: { options: unknown[] }, key: string, g: GuidedTrappings): number | null {
+  return entry.options.length === 1 ? 0 : (g.options[key] ?? null);
+}
+
+export function classOptionKey(careerClass: CareerClass, index: number): string {
+  return `${careerClass}:${index}`;
+}
+
+export function careerOptionKey(career: Career, level: 1 | 2, index: number): string {
+  return `${career.id}:${level}:${index}`;
+}
+
+// The level 2 bonus trappings taken for the career.
+export function bonusTrappingsOf(g: GuidedTrappings, career: Career): string[] {
+  return g.bonus.filter((x) => x.startsWith(`${career.id}:`));
+}
+
+// The career entries the character gets, with the level they are from: level 1's, and the level 2 entries taken as a
+// bonus.
+interface CareerEntry {
+  level: 1 | 2;
+  index: number;
+  entry: CareerTrappingEntry;
+}
+
+function careerEntries(g: GuidedTrappings, career: Career): CareerEntry[] {
+  const bonusEntries = bonusTrappingsOf(g, career)
+    .map((x) => x.split(":"))
+    .filter(([, kind]) => kind === "entry")
+    .map(([, , index]) => Number(index));
+  return [
+    ...career.level1.trappings.map((entry, index): CareerEntry => ({ level: 1, index, entry })),
+    ...bonusEntries.map((index): CareerEntry => ({ level: 2, index, entry: career.level2.trappings[index] })),
+  ];
+}
+
+// rollMissingTrappings makes the rolls the current picks need and haven't had yet; the same object when there are
+// none, so it can run after every change.
+export function rollMissingTrappings(
+  g: GuidedTrappings,
+  context: TrappingsContext,
+  rollDiceFn: RollDiceFn = rollDice,
+): GuidedTrappings {
+  const career = context.career;
+  if (career === null) {
+    return g;
+  }
+  const rolledClass = { ...g.rolledClass };
+  const rolledCareer = { ...g.rolledCareer };
+  const rolledCoins = { ...g.rolledCoins };
+  let rolled = false;
+
+  context.classEntries.forEach((entry, index) => {
+    const option = optionOf(entry, classOptionKey(career.careerClass, index), g);
+    const key = `${classOptionKey(career.careerClass, index)}:${option}`;
+    if (option !== null && !(key in rolledClass)) {
+      rolledClass[key] = rollClassTrappings([entry], [option], rollDiceFn);
+      rolled = true;
+    }
+  });
+  for (const { level, index, entry } of careerEntries(g, career)) {
+    const option = optionOf(entry, careerOptionKey(career, level, index), g);
+    const key = `${careerOptionKey(career, level, index)}:${option}`;
+    if (option !== null && !(key in rolledCareer)) {
+      rolledCareer[key] = rollCareerTrappings([entry], [option], context.items, rollDiceFn);
+      rolled = true;
+    }
+  }
+  const coinRolls: [string, () => Coins][] = [
+    [`${career.id}:wealth`, () => context.rollWealth(career.level1.status, career.level1.standing, rollDiceFn)],
+    [`${career.id}:1`, () => rollCareerMoney(career.level1.money, rollDiceFn)],
+    ...bonusTrappingsOf(g, career)
+      .filter((x) => x.split(":")[1] === "money")
+      .map((x): [string, () => Coins] => [
+        x,
+        () => rollCareerMoney([career.level2.money[Number(x.split(":")[2])]], rollDiceFn),
+      ]),
+  ];
+  for (const [key, roll] of coinRolls) {
+    if (!(key in rolledCoins)) {
+      rolledCoins[key] = roll();
+      rolled = true;
+    }
+  }
+  return rolled ? { ...g, rolledClass, rolledCareer, rolledCoins } : g;
+}
+
+// The coins: starting wealth, level 1 money and level 2 money taken as a bonus; null until rolled.
+export function guidedCoins(g: GuidedTrappings, career: Career): Coins | null {
+  const keys = [
+    `${career.id}:wealth`,
+    `${career.id}:1`,
+    ...bonusTrappingsOf(g, career).filter((x) => x.split(":")[1] === "money"),
+  ];
+  const coins: Coins = [0, 0, 0];
+  for (const key of keys) {
+    const rolled = g.rolledCoins[key];
+    if (rolled === undefined) {
+      return null;
+    }
+    rolled.forEach((x, i) => (coins[i] += x));
+  }
+  return coins;
+}
+
+export interface GuidedTrappingsResult {
+  classTrappings: IdNumberValue[];
+  careerTrappings: CareerItems;
+  coins: Coins;
+}
+
+// guidedTrappings gives what the character starts with once every choice is made and rolled; null before.
+export function guidedTrappings(g: GuidedTrappings, context: TrappingsContext): GuidedTrappingsResult | null {
+  const career = context.career;
+  if (career === null || bonusTrappingsOf(g, career).length !== context.bonusTrappings) {
+    return null;
+  }
+  const classItems: IdNumberValue[] = [];
+  for (const [index, entry] of context.classEntries.entries()) {
+    const option = optionOf(entry, classOptionKey(career.careerClass, index), g);
+    const rolled = g.rolledClass[`${classOptionKey(career.careerClass, index)}:${option}`];
+    if (option === null || rolled === undefined) {
+      return null;
+    }
+    classItems.push(...rolled);
+  }
+  const carried: IdNumberValue[] = [];
+  const stored: IdNumberValue[] = [];
+  for (const { level, index, entry } of careerEntries(g, career)) {
+    const option = optionOf(entry, careerOptionKey(career, level, index), g);
+    const rolled = g.rolledCareer[`${careerOptionKey(career, level, index)}:${option}`];
+    if (option === null || rolled === undefined) {
+      return null;
+    }
+    carried.push(...rolled.carried);
+    stored.push(...rolled.stored);
+  }
+  const coins = guidedCoins(g, career);
+  if (coins === null) {
+    return null;
+  }
+  return {
+    classTrappings: mergeEntries(classItems),
+    careerTrappings: { carried: mergeEntries(carried), stored: mergeEntries(stored) },
+    coins: coins,
+  };
+}
+
+// fitGuidedTrappings drops level 2 bonus trappings beyond what the career roll now gives. Picks and rolls of
+// other careers and classes are kept for when the player comes back to them.
+export function fitGuidedTrappings(g: GuidedTrappings, context: TrappingsContext): GuidedTrappings {
+  const career = context.career;
+  if (career === null) {
+    return g;
+  }
+  const mine = bonusTrappingsOf(g, career);
+  if (mine.length <= context.bonusTrappings) {
+    return g;
+  }
+  const dropped = mine.slice(context.bonusTrappings);
+  return { ...g, bonus: g.bonus.filter((x) => !dropped.includes(x)) };
 }

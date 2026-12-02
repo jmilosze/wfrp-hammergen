@@ -1,12 +1,11 @@
 import { selectFirst } from "@/services/wh/character/generation/fixtures.ts";
 import { describe, expect, test } from "vitest";
 import { AttributeName, zeroAttributes } from "@/services/wh/core/attributes.ts";
+import { characteristicRolls } from "@/services/wh/character/generation/shared/characteristics.ts";
 import {
-  characteristicRolls5e,
   characteristicsValid5e,
   GuidedCharacteristics5e,
   newGuidedCharacteristics5e,
-  pointSpreadValid5e,
   randomCreationPoints5e,
 } from "./characteristics5e.ts";
 
@@ -38,7 +37,7 @@ describe("guided characteristics5e", () => {
   test("A keeps the rolls in order with all 6 points on the level 1 characteristics", () => {
     const a = step({ method: "inOrder", points: { ...zeroAttributes(), WS: 4, S: 2 } });
     expect(characteristicsValid5e(a, level1)).toBe(true);
-    expect(characteristicRolls5e(a)).toEqual(rolls);
+    expect(characteristicRolls(a)).toEqual(rolls);
     expect(characteristicsValid5e({ ...a, points: { ...zeroAttributes(), WS: 7 } }, level1)).toBe(false);
     expect(characteristicsValid5e({ ...a, points: { ...zeroAttributes(), WS: 5 } }, level1)).toBe(false);
     expect(characteristicsValid5e({ ...a, points: { ...zeroAttributes(), T: 1 } }, level1)).toBe(false);
@@ -52,7 +51,7 @@ describe("guided characteristics5e", () => {
     });
     expect(characteristicsValid5e(b, level1)).toBe(true);
     expect(characteristicsValid5e({ ...b, points: zeroAttributes() }, level1)).toBe(false);
-    expect(characteristicRolls5e(b)?.WS).toBe(11);
+    expect(characteristicRolls(b)?.WS).toBe(11);
     expect(characteristicsValid5e({ ...b, assigned: { ...rolls, WS: 20 } }, level1)).toBe(false);
     expect(characteristicsValid5e({ ...b, points: { ...zeroAttributes(), WS: 4 } }, level1)).toBe(false);
   });
@@ -67,9 +66,12 @@ describe("guided characteristics5e", () => {
 
   test("the point spread is 100 points, 4 to 16 each", () => {
     const spread = { WS: 16, BS: 4, S: 10, T: 10, I: 10, Ag: 10, Dex: 10, Int: 10, WP: 10, Fel: 10 };
-    expect(pointSpreadValid5e(spread)).toBe(true);
-    expect(pointSpreadValid5e({ ...spread, WS: 17, BS: 3 })).toBe(false);
-    expect(pointSpreadValid5e({ ...spread, WS: 15 })).toBe(false);
+    expect(
+      characteristicsValid5e(
+        step({ method: "pointSpread", firstRolls: null, assigned: { ...spread, WS: 17, BS: 3 } }),
+        level1,
+      ),
+    ).toBe(false);
     expect(characteristicsValid5e(step({ method: "pointSpread", firstRolls: null, assigned: spread }), level1)).toBe(
       true,
     );

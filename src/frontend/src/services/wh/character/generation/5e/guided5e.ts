@@ -19,10 +19,17 @@ import { GenerationProps5e } from "@/services/wh/character/generation/shared/gen
 import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import { getSpeciesAttributes5e } from "@/services/wh/character/rules/rules5e.ts";
 import { CreationChoices5e } from "./creation5e.ts";
-import { pickedSpecies5e, SpeciesPick5e, SpeciesRoll5e, speciesFortuneBonus5e } from "./species5e.ts";
-import { CareerPick5e, CareerRoll5e, canKeepCareerRoll5e, careerBonusTrappings5e, pickedCareer5e } from "./career5e.ts";
+import { speciesFortuneBonus5e } from "./species5e.ts";
+import { careerBonusTrappings5e } from "./career5e.ts";
+import { pickedSpecies, SpeciesPick, SpeciesRoll } from "@/services/wh/character/generation/shared/species.ts";
 import {
-  characteristicRolls5e,
+  canKeepCareerRoll,
+  CareerPick,
+  CareerRoll,
+  pickedCareer,
+} from "@/services/wh/character/generation/shared/career.ts";
+import { characteristicRolls } from "@/services/wh/character/generation/shared/characteristics.ts";
+import {
   characteristicsValid5e,
   GuidedCharacteristics5e,
   newGuidedCharacteristics5e,
@@ -37,22 +44,23 @@ import {
   SkillsContext5e,
 } from "./skills5e.ts";
 import {
-  fitGuidedTalents5e,
-  GuidedTalents5e,
-  guidedTalentsValid5e,
-  guidedSpeciesTalents5e,
-  newGuidedTalents5e,
-  speciesTalentRows5e,
-  TalentsContext5e,
-} from "./talents5e.ts";
+  fitGuidedTalents,
+  GuidedTalents,
+  guidedTalentsValid,
+  guidedSpeciesTalents,
+  newGuidedTalents,
+  speciesTalentRows,
+  TalentsContext,
+} from "@/services/wh/character/generation/shared/talents.ts";
 import {
-  fitGuidedTrappings5e,
-  GuidedTrappings5e,
-  guidedTrappings5e,
-  newGuidedTrappings5e,
-  TrappingsContext5e,
-} from "./trappings5e.ts";
-import { classTrappingEntries } from "@/services/wh/character/generation/shared/trappings.ts";
+  classTrappingEntries,
+  fitGuidedTrappings,
+  GuidedTrappings,
+  guidedTrappings,
+  newGuidedTrappings,
+  TrappingsContext,
+} from "@/services/wh/character/generation/shared/trappings.ts";
+import { generateCoins5e } from "./wealth5e.ts";
 import { detailsNotes5e, GuidedDetails5e, guidedDetailsValid5e, newGuidedDetails5e } from "./details5e.ts";
 
 export type GuidedStep5e =
@@ -85,14 +93,14 @@ export interface GuidedState5e {
   step: GuidedStep5e;
   // Steps whose choice an earlier change cleared, until the player opens them.
   attention: GuidedStep5e[];
-  speciesRolls: SpeciesRoll5e[];
-  species: SpeciesPick5e | null;
-  careerRolls: CareerRoll5e[];
-  career: CareerPick5e | null;
+  speciesRolls: SpeciesRoll[];
+  species: SpeciesPick | null;
+  careerRolls: CareerRoll[];
+  career: CareerPick | null;
   characteristics: GuidedCharacteristics5e;
   skills: GuidedSkills5e;
-  talents: GuidedTalents5e;
-  trappings: GuidedTrappings5e;
+  talents: GuidedTalents;
+  trappings: GuidedTrappings;
   details: GuidedDetails5e;
 }
 
@@ -106,14 +114,14 @@ export function newGuidedState5e(): GuidedState5e {
     career: null,
     characteristics: newGuidedCharacteristics5e(),
     skills: newGuidedSkills5e(),
-    talents: newGuidedTalents5e(),
-    trappings: newGuidedTrappings5e(),
+    talents: newGuidedTalents(),
+    trappings: newGuidedTrappings(),
     details: newGuidedDetails5e(),
   };
 }
 
 export function guidedSpecies5e(state: GuidedState5e): SpeciesWithRegion | null {
-  return state.species === null ? null : pickedSpecies5e(state.speciesRolls, state.species);
+  return state.species === null ? null : pickedSpecies(state.speciesRolls, state.species);
 }
 
 // The career taken, from the careers the wizard offers; null when none is taken.
@@ -121,14 +129,14 @@ export function guidedCareer5e(state: GuidedState5e, context: GuidedContext5e): 
   if (state.career === null) {
     return null;
   }
-  const id = pickedCareer5e(state.careerRolls, state.career);
+  const id = pickedCareer(state.careerRolls, state.career);
   return context.careers.find((x) => x.id === id) ?? null;
 }
 
 // The characteristics so far (rolls, species and creation points); null until the species and the method are settled.
 export function guidedAttributes5e(state: GuidedState5e): Attributes | null {
   const species = guidedSpecies5e(state);
-  const rolls = characteristicRolls5e(state.characteristics);
+  const rolls = characteristicRolls(state.characteristics);
   return species === null || rolls === null
     ? null
     : sumAttributes(getSpeciesAttributes5e(species), rolls, state.characteristics.points);
@@ -153,7 +161,7 @@ export function guidedSkillsContext5e(state: GuidedState5e, context: GuidedConte
 }
 
 // What the talents step works with; the lists are empty while the species or the career is missing.
-export function guidedTalentsContext5e(state: GuidedState5e, context: GuidedContext5e): TalentsContext5e {
+export function guidedTalentsContext5e(state: GuidedState5e, context: GuidedContext5e): TalentsContext {
   const species = guidedSpecies5e(state);
   const career = guidedCareer5e(state, context);
   return {
@@ -167,7 +175,7 @@ export function guidedTalentsContext5e(state: GuidedState5e, context: GuidedCont
 }
 
 // What the trappings step works with.
-export function guidedTrappingsContext5e(state: GuidedState5e, context: GuidedContext5e): TrappingsContext5e {
+export function guidedTrappingsContext5e(state: GuidedState5e, context: GuidedContext5e): TrappingsContext {
   const career = guidedCareer5e(state, context);
   return {
     career: career,
@@ -181,6 +189,7 @@ export function guidedTrappingsContext5e(state: GuidedState5e, context: GuidedCo
             careerBonusTrappings5e(state.careerRolls, state.career),
             career.level2.trappings.length + career.level2.money.length,
           ),
+    rollWealth: generateCoins5e,
   };
 }
 
@@ -195,8 +204,9 @@ export function fickleFateBonus5e(state: GuidedState5e): number {
 export function completeChoices5e(state: GuidedState5e, context: GuidedContext5e): CreationChoices5e | null {
   const species = guidedSpecies5e(state);
   const career = guidedCareer5e(state, context);
-  const attributeRolls = characteristicRolls5e(state.characteristics);
-  const trappings = guidedTrappings5e(state.trappings, guidedTrappingsContext5e(state, context));
+  const attributeRolls = characteristicRolls(state.characteristics);
+  const trappingsContext = guidedTrappingsContext5e(state, context);
+  const trappings = guidedTrappings(state.trappings, trappingsContext);
   if (
     state.species === null ||
     species === null ||
@@ -220,9 +230,11 @@ export function completeChoices5e(state: GuidedState5e, context: GuidedContext5e
     attributePoints: state.characteristics.points,
     speciesSkills: guidedSpeciesSkills5e(state.skills, guidedSkillsContext5e(state, context)),
     careerSkillAdvances: state.skills.advances,
-    speciesTalents: guidedSpeciesTalents5e(speciesTalentRows5e(state.talents, guidedTalentsContext5e(state, context))),
+    speciesTalents: guidedSpeciesTalents(speciesTalentRows(state.talents, guidedTalentsContext5e(state, context))),
     careerTalent: state.talents.career,
     ...trappings,
+    // One tick for each level 2 trapping taken (p. 36).
+    bonusTicks: trappingsContext.bonusTrappings,
     bonusFortune: speciesFortuneBonus5e(state.speciesRolls, state.species),
     bonusFate: fickleFateBonus5e(state),
   };
@@ -245,10 +257,10 @@ export function guidedStepDone5e(step: GuidedStep5e, state: GuidedState5e, conte
     case "talents":
       return (
         guidedCareer5e(state, context) !== null &&
-        guidedTalentsValid5e(state.talents, guidedTalentsContext5e(state, context))
+        guidedTalentsValid(state.talents, guidedTalentsContext5e(state, context))
       );
     case "trappings":
-      return guidedTrappings5e(state.trappings, guidedTrappingsContext5e(state, context)) !== null;
+      return guidedTrappings(state.trappings, guidedTrappingsContext5e(state, context)) !== null;
     case "details":
       return guidedDetailsValid5e(state.details);
     case "summary":
@@ -268,7 +280,7 @@ export function revalidate5e(state: GuidedState5e, context: GuidedContext5e): vo
     state.career !== null &&
     (species === null ||
       career === null ||
-      ("fromRoll" in state.career && !canKeepCareerRoll5e(state.careerRolls, state.career.fromRoll, species)) ||
+      ("fromRoll" in state.career && !canKeepCareerRoll(state.careerRolls, state.career.fromRoll, species)) ||
       !career.allowedForSpeciesWithRegion(species))
   ) {
     state.career = null;
@@ -290,14 +302,14 @@ export function revalidate5e(state: GuidedState5e, context: GuidedContext5e): vo
   }
 
   // Talent picks that no longer fit the species, the career or the characteristics.
-  const talents = fitGuidedTalents5e(state.talents, guidedTalentsContext5e(state, context));
+  const talents = fitGuidedTalents(state.talents, guidedTalentsContext5e(state, context));
   if (!isEqualEntity(talents, state.talents)) {
     state.talents = talents;
     cleared.push("talents");
   }
 
   // Level 2 bonus trappings beyond what the career roll now gives.
-  const trappings = fitGuidedTrappings5e(state.trappings, guidedTrappingsContext5e(state, context));
+  const trappings = fitGuidedTrappings(state.trappings, guidedTrappingsContext5e(state, context));
   if (trappings !== state.trappings) {
     state.trappings = trappings;
     cleared.push("trappings");
@@ -323,13 +335,13 @@ export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e):
     return null;
   }
   const talents: Record<string, number> = {};
-  for (const id of guidedSpeciesTalents5e(speciesTalentRows5e(state.talents, guidedTalentsContext5e(state, context)))) {
+  for (const id of guidedSpeciesTalents(speciesTalentRows(state.talents, guidedTalentsContext5e(state, context)))) {
     talents[id] = 1;
   }
   if (state.talents.career !== null) {
     talents[state.talents.career] = (talents[state.talents.career] ?? 0) + 1;
   }
-  const rolls = characteristicRolls5e(state.characteristics);
+  const rolls = characteristicRolls(state.characteristics);
   const { fate, fortune } = getFateFortune5e(species);
   const character = new Character({
     edition: "5e",

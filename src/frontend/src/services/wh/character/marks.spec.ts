@@ -194,6 +194,7 @@ describe("species skills and talents", () => {
 
   test("4e generation data has no languages", () => {
     const props4e: GenerationProps = {
+      careerTable: {},
       classItems: {},
       randomTalents: [],
       speciesTalents: {},

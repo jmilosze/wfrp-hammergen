@@ -1,6 +1,7 @@
-// Talents shared by both editions: species and Random Talents, career talent picks and maximum ranks.
+// Talents shared by both editions: species and Random Talents, career talent picks and maximum ranks, at random and in
+// guided creation.
 import { randomOptions, rollDice, RollDiceFn, selectRandom, SelectRandomFn, selectWeighted } from "@/utils/random.ts";
-import { availableMembers, EntityGroupMap, GroupPicker, resolveEntityGroups } from "./groups.ts";
+import { availableMembers, EntityGroupMap, expandGroups, GroupPicker, resolveEntityGroups } from "./groups.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { GenerationProps } from "./generationProps.ts";
 import { RollTable, rollTableValid } from "./rollTables.ts";
@@ -229,4 +230,199 @@ export function populateSpeciesTalents(
   fillUpIdNumberRecord(newTalents, generatedTalents);
   character.talents = newTalents;
   character.hydrateTalentModifiers(listOfTalents);
+}
+
+// The talents of a list that the character can take a rank of: those below their maximum rank.
+export function talentsBelowMaxRank(
+  availableTalents: string[],
+  talents: Record<string, number>,
+  maxRanks: Record<string, number>,
+): string[] {
+  return availableTalents.filter((id) => id in maxRanks && (talents[id] ?? 0) < maxRanks[id]);
+}
+
+// careerTalentOptions lists the talents the player can take from a career level's talents: a group means any of its
+// members.
+export function careerTalentOptions(
+  careerTalents: string[],
+  talentGroupMap: EntityGroupMap,
+  talents: Record<string, number>,
+  maxRanks: Record<string, number>,
+): string[] {
+  return talentsBelowMaxRank(expandGroups(careerTalents, talentGroupMap), talents, maxRanks);
+}
+
+// The talents step of guided creation (both editions).
+export interface GuidedTalents {
+  // The option taken of each species talent entry with a choice ("A or B"), by entry index.
+  options: Record<number, string>;
+  // The member picked for each entry settled to a group, by entry index: a group option, or a Random Talents roll that
+  // landed on a group row (e.g. Artistic).
+  members: Record<number, string>;
+  // The rows the Random Talents rolls landed on (a talent or a group), one per random entry in the species' order. Kept
+  // until Start over; a roll that clashes with a talent the character has from elsewhere is rolled again (p. 23).
+  randomRolls: string[];
+  // The level 1 career talent; null until picked.
+  career: string | null;
+}
+
+export function newGuidedTalents(): GuidedTalents {
+  return { options: {}, members: {}, randomRolls: [], career: null };
+}
+
+// What the talents step works with: the species' talent entries, the Random Talents table, the career's level 1
+// talents, the talent groups and list, and the characteristics (for maximum ranks; null until settled).
+export interface TalentsContext {
+  speciesTalents: string[];
+  randomTalents: RandomTalents;
+  level1Talents: string[];
+  talentGroupMap: EntityGroupMap;
+  talentList: Talent[];
+  attributes: Attributes | null;
+}
+
+// A species talent entry as settled so far. kind: what its option is (null while a choice is not made); group: the group
+// the player picks a member of (a group option, or a roll that landed on a group row); talent: the talent it gives, null
+// while unsettled (a member not picked, a random entry not rolled or whose roll clashes).
+export interface SpeciesTalentRow {
+  index: number;
+  options: string[];
+  option: string | null;
+  kind: "talent" | "group" | "random" | null;
+  group: string | null;
+  talent: string | null;
+  // For a random entry, its place among the species' random entries (the index into randomRolls).
+  randomIndex: number | null;
+}
+
+export function speciesTalentRows(g: GuidedTalents, context: TalentsContext): SpeciesTalentRow[] {
+  const entries = speciesTalentEntries(context.speciesTalents);
+  let randomCount = 0;
+  const rows: SpeciesTalentRow[] = entries.map((entry, index) => {
+    const option = entry.options.length === 1 ? entry.options[0] : (g.options[index] ?? null);
+    if (option === null) {
+      return { index, options: entry.options, option, kind: null, group: null, talent: null, randomIndex: null };
+    } else if (option === RANDOM_TALENT) {
+      const randomIndex = randomCount++;
+      return { index, options: entry.options, option, kind: "random", group: null, talent: null, randomIndex };
+    } else if (option in context.talentGroupMap) {
+      const talent = g.members[index] ?? null;
+      return { index, options: entry.options, option, kind: "group", group: option, talent, randomIndex: null };
+    }
+    return { index, options: entry.options, option, kind: "talent", group: null, talent: option, randomIndex: null };
+  });
+  // Random entries take their rolls once the rest is known, so a roll that clashes shows as not rolled. A roll on a group
+  // row gives the member the player picked, if it is not taken.
+  const taken = rows.flatMap((x) => (x.talent === null ? [] : [x.talent]));
+  for (const row of rows) {
+    const rolled = row.randomIndex === null ? undefined : g.randomRolls[row.randomIndex];
+    if (rolled !== undefined && rolled in context.talentGroupMap) {
+      row.group = rolled;
+      const member = g.members[row.index];
+      if (member !== undefined && context.talentGroupMap[rolled].includes(member) && !taken.includes(member)) {
+        row.talent = member;
+        taken.push(member);
+      }
+    } else if (rolled !== undefined && !taken.includes(rolled)) {
+      row.talent = rolled;
+      taken.push(rolled);
+    }
+  }
+  return rows;
+}
+
+// The species talents settled so far.
+export function guidedSpeciesTalents(rows: SpeciesTalentRow[]): string[] {
+  return rows.flatMap((x) => (x.talent === null ? [] : [x.talent]));
+}
+
+// Random Talents are rolled once every other entry is settled, so a roll never takes a talent still to be chosen.
+export function canRollRandomTalents(rows: SpeciesTalentRow[]): boolean {
+  return rows.every((x) => x.kind === "random" || x.talent !== null);
+}
+
+// rollGuidedRandomTalent rolls for a random entry, re-rolling talents the character already has; the result
+// replaces any earlier roll of that entry that clashes. A roll on a group row leaves the member to the player.
+export function rollGuidedRandomTalent(
+  g: GuidedTalents,
+  context: TalentsContext,
+  randomIndex: number,
+  rollDiceFn: RollDiceFn = rollDice,
+): GuidedTalents {
+  const rows = speciesTalentRows(g, context);
+  const row = rows.find((x) => x.randomIndex === randomIndex);
+  if (row === undefined) {
+    return g;
+  }
+  const others = rows.filter((x) => x.index !== row.index);
+  const rolled = rollRandomTalentRow(
+    context.randomTalents,
+    guidedSpeciesTalents(others),
+    [
+      ...guidedSpeciesTalents(others.filter((x) => x.kind === "random")),
+      ...others.flatMap((x) => (x.kind === "random" && x.group !== null ? [x.group] : [])),
+    ],
+    context.talentGroupMap,
+    rollDiceFn,
+  );
+  if (rolled === null) {
+    return g;
+  }
+  const randomRolls = [...g.randomRolls];
+  randomRolls[randomIndex] = rolled;
+  const members = { ...g.members };
+  delete members[row.index];
+  return { ...g, randomRolls: randomRolls, members: members };
+}
+
+// The members a group row can take: not a talent the character has from another entry.
+export function speciesGroupMembers(row: SpeciesTalentRow, rows: SpeciesTalentRow[], context: TalentsContext) {
+  const others = guidedSpeciesTalents(rows.filter((x) => x.index !== row.index));
+  return row.group === null ? [] : availableMembers(context.talentGroupMap, row.group, others);
+}
+
+function speciesTalentRanks(rows: SpeciesTalentRow[]): Record<string, number> {
+  return Object.fromEntries(guidedSpeciesTalents(rows).map((id) => [id, 1]));
+}
+
+// The level 1 career talents the player can take a rank of, given the species talents and the characteristics.
+export function careerTalentChoices(g: GuidedTalents, context: TalentsContext): string[] {
+  if (context.attributes === null) {
+    return [];
+  }
+  const talents = speciesTalentRanks(speciesTalentRows(g, context));
+  const maxRanks = calculateMaxTalentRanks(talents, context.talentList, context.attributes, zeroAttributes());
+  return careerTalentOptions(context.level1Talents, context.talentGroupMap, talents, maxRanks);
+}
+
+// fitGuidedTalents keeps the picks that still fit: options of the species' entries, members of their groups not
+// taken elsewhere, and a career talent still open. Random Talents rolls are kept.
+export function fitGuidedTalents(g: GuidedTalents, context: TalentsContext): GuidedTalents {
+  const entries = speciesTalentEntries(context.speciesTalents);
+  const options = Object.fromEntries(
+    Object.entries(g.options).filter(([i, option]) => entries[Number(i)]?.options.includes(option)),
+  );
+  const withOptions = { ...g, options: options, members: {} };
+  const rows = speciesTalentRows(withOptions, context);
+  const members = Object.fromEntries(
+    Object.entries(g.members).filter(([i, member]) => {
+      const row = rows[Number(i)];
+      return row !== undefined && row.group !== null && speciesGroupMembers(row, rows, context).includes(member);
+    }),
+  );
+  const fitted = { ...withOptions, members: members };
+  const career = g.career !== null && careerTalentChoices(fitted, context).includes(g.career) ? g.career : null;
+  return { ...fitted, career: career };
+}
+
+// guidedTalentsValid tells whether the step is settled: every species entry gives its talent, and a career talent is
+// picked when there is one to take.
+export function guidedTalentsValid(g: GuidedTalents, context: TalentsContext): boolean {
+  const rows = speciesTalentRows(g, context);
+  const choices = careerTalentChoices(g, context);
+  return (
+    context.attributes !== null &&
+    rows.every((x) => x.talent !== null) &&
+    (g.career === null ? choices.length === 0 : choices.includes(g.career))
+  );
 }

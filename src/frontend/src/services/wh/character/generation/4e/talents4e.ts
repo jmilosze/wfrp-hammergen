@@ -6,14 +6,15 @@ import {
   getCareerAttributesByLevel,
   getCareerTalentsByLevel,
 } from "@/services/wh/content/career.ts";
-import { Attributes, zeroAttributes } from "@/services/wh/core/attributes.ts";
+import { Attributes, copyAttributes } from "@/services/wh/core/attributes.ts";
 import { selectRandom, SelectRandomFn } from "@/utils/random.ts";
 import { fillUpAdv, generateAdv } from "./characteristics4e.ts";
 import { EntityGroupMap } from "@/services/wh/character/generation/shared/groups.ts";
-import { calculateMaxTalentRanks, resolveAvailableTalents } from "@/services/wh/character/generation/shared/talents.ts";
-
-// Number of free attribute advances received at character creation (Level 1)
-const STARTING_ATTRIBUTE_ADVANCES = 5;
+import {
+  calculateMaxTalentRanks,
+  careerTalentOptions,
+  resolveAvailableTalents,
+} from "@/services/wh/character/generation/shared/talents.ts";
 
 // Required advance threshold per completed career tier: (level - 1) * 5
 // Level 2 requires 5 advances in prior attributes; Level 3 requires 10; Level 4 requires 15
@@ -21,9 +22,6 @@ const ADVANCES_PER_LEVEL = 5;
 
 // Number of attribute advances distributed among accumulated career attributes at each higher level
 const LEVEL_ATTRIBUTE_ADVANCES = 5;
-
-// Number of free career talents chosen at character creation (Level 1)
-const STARTING_CAREER_TALENTS = 1;
 
 // Additional talent from Level 1 required to advance beyond Tier 1
 const ADVANCEMENT_PREREQUISITE_TALENTS = 1;
@@ -36,13 +34,15 @@ const TALENT_XP_COST_PER_RANK = 100;
 
 const HIGHER_LEVELS = [2, 3, 4] as const;
 
-export interface CareerTalentsContext {
+// What the higher career levels build on: the level 1 character's talents and characteristic Advances.
+export interface AdvanceTalentsContext4e {
   career: Career;
   baseAtts: Attributes;
   talents: Talent[];
   talentGroupMap: EntityGroupMap;
   level: GenerationLevel;
   startingTalents: Record<string, number>;
+  startingAdvances: Attributes;
 }
 
 /**
@@ -92,17 +92,30 @@ function allocateCareerTalents(
   return totalXpSpent;
 }
 
+// randomCareerTalent4e picks the level 1 career talent at random among those below their maximum rank (a group means
+// any of its members); null when there is none.
+export function randomCareerTalent4e(
+  level1Talents: string[],
+  talentGroupMap: EntityGroupMap,
+  talents: Record<string, number>,
+  maxRanks: Record<string, number>,
+  selectRandomFn: SelectRandomFn,
+): string | null {
+  const options = careerTalentOptions(level1Talents, talentGroupMap, talents, maxRanks);
+  return options.length === 0 ? null : selectRandomFn(options);
+}
+
 /**
- * Generates career talents and attribute advances across career levels (Levels 1 to 4).
- * Builds on top of pre-existing talents (e.g. species talents).
+ * Buys the career talents and characteristic advances of levels 2 to the context's level on top of the level 1
+ * character, and gives the talents, the advances and the XP spent.
  *
  * In WFRP 4e, attributes and talents are mutually dependent:
  * - Talents often scale their max rank with attribute bonuses.
  * - Certain talents grant bonuses to attributes.
  * - Career tier progression requires meeting attribute advance thresholds and acquiring tier talents.
  */
-export function generateCareerTalents4e(
-  context: CareerTalentsContext,
+export function advanceCareerTalents4e(
+  context: AdvanceTalentsContext4e,
   selectRandomFn: SelectRandomFn = selectRandom,
 ): [Record<string, number>, Attributes, number] {
   const careerTalentsByLevel = getCareerTalentsByLevel(context.career);
@@ -110,32 +123,18 @@ export function generateCareerTalents4e(
   const { talentGroupMap } = context;
 
   const talents: Record<string, number> = { ...context.startingTalents };
-  let advances: Attributes = zeroAttributes();
+  let advances: Attributes = copyAttributes(context.startingAdvances);
   let totalXpSpent = 0;
-
-  // --- Step 1: Character Creation (Level 1) ---
-  // In WFRP 4e, a starting character receives:
-  // 1a. 5 free advances distributed among Level 1 career attributes (0 XP).
   const level1Attributes = careerAttributesByLevel[0];
-  if (level1Attributes.length > 0) {
-    advances = generateAdv(level1Attributes, STARTING_ATTRIBUTE_ADVANCES, advances, 0, selectRandomFn)[0];
-  }
 
-  // 1b. 1 free career talent selected from Level 1 career talents (0 XP).
-  let maxRanks = calculateMaxTalentRanks(talents, context.talents, context.baseAtts, advances);
-  const level1Talents = resolveAvailableTalents(careerTalentsByLevel[0], talentGroupMap, selectRandomFn);
-  allocateCareerTalents(talents, level1Talents, maxRanks, STARTING_CAREER_TALENTS, selectRandomFn);
-
-  // If character stays at Level 1, creation advances and talent cost 0 XP.
   if (context.level === 1) {
     return [talents, advances, 0];
   }
 
-  // --- Step 2: Progress Through Higher Career Levels (Levels 2 to 4) ---
-  // 2a. Prerequisite Tier 1 Talent Investment:
+  // Prerequisite Tier 1 Talent Investment:
   // To qualify for advancement beyond Career Tier 1, the character must acquire an additional
   // talent from Tier 1 (bringing Tier 1 talents to 2). This advance costs XP.
-  maxRanks = calculateMaxTalentRanks(talents, context.talents, context.baseAtts, advances);
+  let maxRanks = calculateMaxTalentRanks(talents, context.talents, context.baseAtts, advances);
   const advancementTalents = resolveAvailableTalents(careerTalentsByLevel[0], talentGroupMap, selectRandomFn);
   totalXpSpent += allocateCareerTalents(
     talents,
@@ -147,7 +146,7 @@ export function generateCareerTalents4e(
 
   let accumulatedCareerAttributes = [...level1Attributes];
 
-  // 2b. Advance through each subsequent career level:
+  // Advance through each higher career level:
   for (const level of HIGHER_LEVELS.filter((l) => l <= context.level)) {
     const levelIndex = level - 1;
 

@@ -15,12 +15,8 @@ import {
   printStatusTier,
 } from "@/services/wh/content/career.ts";
 import { printCareerCoin, printCareerTrappingEntry } from "@/services/wh/content/careerTrapping.ts";
-import {
-  canKeepCareerRoll5e,
-  careerBonusTrappings5e,
-  careerRollStage5e,
-  rollCareers5e,
-} from "@/services/wh/character/generation/5e/career5e.ts";
+import { careerBonusTrappings5e } from "@/services/wh/character/generation/5e/career5e.ts";
+import { canKeepCareerRoll, careerRollStage, rollCareers } from "@/services/wh/character/generation/shared/career.ts";
 import {
   GuidedContext5e,
   guidedCareer5e,
@@ -37,7 +33,7 @@ const state = defineModel<GuidedState5e>("state", { required: true });
 
 const species = computed(() => guidedSpecies5e(state.value));
 const career = computed(() => guidedCareer5e(state.value, props.context));
-const stage = computed(() => careerRollStage5e(state.value.careerRolls));
+const stage = computed(() => careerRollStage(state.value.careerRolls));
 const table = computed(() =>
   species.value === null ? [] : (props.context.generationProps.careerTable[species.value] ?? []),
 );
@@ -52,11 +48,11 @@ function roll() {
   if (state.value.career !== null && "fromRoll" in state.value.career) {
     state.value.career = null;
   }
-  state.value.careerRolls = rollCareers5e(state.value.careerRolls, table.value, species.value);
+  state.value.careerRolls = rollCareers(state.value.careerRolls, table.value, species.value);
 }
 
 function canKeep(index: number): boolean {
-  return species.value !== null && canKeepCareerRoll5e(state.value.careerRolls, index, species.value);
+  return species.value !== null && canKeepCareerRoll(state.value.careerRolls, index, species.value);
 }
 
 function isKept(index: number): boolean {
