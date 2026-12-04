@@ -23,10 +23,11 @@ import GuidedSummary5e from "./GuidedSummary5e.vue";
 import GuidedPreview5e from "./GuidedPreview5e.vue";
 import GuidedHelp5e from "./GuidedHelp5e.vue";
 
-// 5e guided creation in the wizard frame, with 5e content only (as the generator). The state is the page's
-// (v-model), so closing the wizard and coming back resumes it. After every change the later choices are checked
-// against the earlier ones. Finish hands the choices to the page, which builds the character.
-const props = defineProps<{ context: GuidedContext5e }>();
+// 5e guided creation in the wizard frame. The state is the page's (v-model), so closing the wizard and coming back
+// resumes it. After every change the later choices are checked against the earlier ones. Finish hands the choices to
+// the page, which builds the character. allow4eLocked: the sheet allows 4e content, so the career step's Allow 4e
+// content stays on.
+const props = defineProps<{ context: GuidedContext5e; allow4eLocked: boolean }>();
 const state = defineModel<GuidedState5e>("state", { required: true });
 
 const emit = defineEmits<{
@@ -69,7 +70,12 @@ function stepIs(step: GuidedStep5e): boolean {
     @startOver="state = newGuidedState5e()"
   >
     <GuidedSpecies5e v-if="stepIs('species')" v-model:state="state" :context="context" />
-    <GuidedCareer5e v-else-if="stepIs('career')" v-model:state="state" :context="context" />
+    <GuidedCareer5e
+      v-else-if="stepIs('career')"
+      v-model:state="state"
+      :context="context"
+      :allow4eLocked="allow4eLocked"
+    />
     <GuidedCharacteristics5e v-else-if="stepIs('characteristics')" v-model:state="state" :context="context" />
     <GuidedSkills5e v-else-if="stepIs('skills')" v-model:state="state" :context="context" />
     <GuidedTalents5e v-else-if="stepIs('talents')" v-model:state="state" :context="context" />

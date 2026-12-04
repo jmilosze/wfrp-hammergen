@@ -7,21 +7,25 @@ import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { generateCharacter5e } from "./generator5e.ts";
 import { Item, ItemType } from "@/services/wh/content/item.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
+import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 
 describe("generateCharacter5e", () => {
   const context = {
     species: SpeciesWithRegion.HumanReikland,
     career: testCareer(),
-    skills: testSkills5e,
     talents: testTalents5e,
     items: [],
+    skillGroupMap: resolveEntityGroups(testSkills5e),
+    talentGroupMap: resolveEntityGroups(testTalents5e),
     generationProps: genProps5e,
+    allow4e: false,
   };
 
   test("level 1 character", () => {
     for (let i = 0; i < 20; ++i) {
       const character = generateCharacter5e({ ...context, level: 1 });
       expect(character.edition).toBe("5e");
+      expect(character.allow4e).toBe(false);
       expect(character.name.length).toBeGreaterThan(0);
       expect(character.description.length).toBeGreaterThan(0);
       expect(character.career).toEqual({ id: "career1", number: 1 });
@@ -72,9 +76,39 @@ describe("generateCharacter5e", () => {
       ),
     ];
     for (let i = 0; i < 20; ++i) {
-      const character = generateCharacter5e({ ...context, career: career, talents: talents, level: 4 });
+      const character = generateCharacter5e({
+        ...context,
+        career: career,
+        talents: talents,
+        talentGroupMap: resolveEntityGroups(talents),
+        level: 4,
+      });
       const etiquette = Object.keys(character.talents).filter((x) => x.startsWith("etiquette"));
       expect(etiquette.length).toBe(1);
+    }
+  });
+
+  test("4e content: groups settle from the group maps only, and the character allows 4e content", () => {
+    const career = testCareer();
+    career.level1.talents = new Set(["etiquette"]);
+    const talents5e = [
+      ...testTalents5e,
+      new Talent({ id: "etiquette", name: "Etiquette", isGroup: true }),
+      new Talent({ id: "etiquetteNobles", name: "Etiquette - Nobles", maxRank: 1, group: new Set(["etiquette"]) }),
+    ];
+    // A 4e-only member of the same group, as in a list that includes 4e content.
+    const etiquette4e = new Talent({ id: "etiquette4e", name: "Etiquette - Slims", group: new Set(["etiquette"]) });
+    for (let i = 0; i < 20; ++i) {
+      const character = generateCharacter5e({
+        ...context,
+        career: career,
+        talents: [...talents5e, etiquette4e],
+        talentGroupMap: resolveEntityGroups(talents5e),
+        allow4e: true,
+        level: 2,
+      });
+      expect(character.allow4e).toBe(true);
+      expect(character.talents).not.toHaveProperty("etiquette4e");
     }
   });
 

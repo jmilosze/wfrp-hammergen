@@ -86,7 +86,7 @@ const newCharacter = new Character({
 const { wh, canEdit, submitForm, deleteItem, hasChanged, submissionState, resetForm, showSubmissionStatus } =
   useCharacterEdit(newCharacter, props.character, characterApi(authRequest), EDITION);
 
-const content = useCharacterContent(wh, EDITION);
+const content = useCharacterContent(wh, EDITION, false);
 const generationPropsUtils = useGenerationProps(authRequest);
 generationPropsUtils.loadGenerationProps();
 
@@ -192,6 +192,7 @@ const selectedGenLevel = ref<1 | 2 | 3 | 4>(1);
 const { careerOpts, selectedCareer: selectedGenCareer } = useGenerationCareers(
   selectedGenSpeciesWithRegion,
   content.careers.own.whList,
+  new Set(),
 );
 
 watch(

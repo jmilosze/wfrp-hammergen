@@ -83,6 +83,28 @@ describe("guided5e", () => {
     expect([choices?.name, choices?.description, choices?.notes]).toEqual(["Anna", "Tall", "Ambition: Own an inn"]);
   });
 
+  test("the choices carry whether the creation allows 4e content", () => {
+    const state = finished();
+    expect(completeChoices5e(state, context)?.allow4e).toBe(false);
+    state.allow4e = true;
+    expect(completeChoices5e(state, context)?.allow4e).toBe(true);
+  });
+
+  test("a 4e career is cleared once the creation no longer offers it", () => {
+    const state = finished();
+    const career4e = career("sailor4e", [Species.Human]);
+    const with4e = testGuidedContext5e({ careers: [...careers, career4e], fourECareerIds: new Set(["sailor4e"]) });
+    state.allow4e = true;
+    state.career = { chosen: "sailor4e" };
+    revalidate5e(state, with4e);
+    expect(state.career).toEqual({ chosen: "sailor4e" });
+
+    state.allow4e = false;
+    revalidate5e(state, context);
+    expect(state.career).toBeNull();
+    expect(state.attention).toContain("career");
+  });
+
   test("Oh Fickle Fate needs the first species, career and characteristics rolls kept", () => {
     const state = finished();
     expect(fickleFateBonus5e(state)).toBe(0);

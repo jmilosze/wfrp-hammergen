@@ -25,5 +25,12 @@ defineProps<{ step: GuidedStep5e }>();
       on, but you can't pick or advance what the career doesn't have. If it has no characteristics, there are no career
       points to distribute.
     </p>
+    <p class="my-3">
+      With Allow 4e content ticked, the picker also offers Hammergen's 4e careers that have no 5e version, marked (4e);
+      rolling stays on the 5e table. The 5e rules apply to them as to 5e careers, and their 4e skills, talents and
+      trappings come with them. Group skills and talents (e.g. Lore (Any)) are picked from 5e content. The created
+      character allows 4e content; once saved, that cannot be turned off. If the sheet already allows 4e content, it
+      stays ticked.
+    </p>
   </HelpButton>
 </template>

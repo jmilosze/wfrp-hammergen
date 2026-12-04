@@ -17,7 +17,7 @@ const character = computed(() => {
   }
   // The talents' modifiers (Hardy, size) count towards Movement and Wounds.
   const built = buildCharacter5e(choices.value);
-  built.hydrateTalentModifiers(props.context.talents);
+  built.hydrateTalentModifiers(props.context.modifierTalents);
   return built;
 });
 

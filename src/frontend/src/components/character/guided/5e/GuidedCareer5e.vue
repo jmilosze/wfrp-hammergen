@@ -16,7 +16,13 @@ import {
 } from "@/services/wh/content/career.ts";
 import { printCareerCoin, printCareerTrappingEntry } from "@/services/wh/content/careerTrapping.ts";
 import { careerBonusTrappings5e } from "@/services/wh/character/generation/5e/career5e.ts";
-import { canKeepCareerRoll, careerRollStage, rollCareers } from "@/services/wh/character/generation/shared/career.ts";
+import {
+  canKeepCareerRoll,
+  careerRollStage,
+  creationCareerName,
+  rollCareers,
+} from "@/services/wh/character/generation/shared/career.ts";
+import FormCheckbox from "@/components/form/FormCheckbox.vue";
 import {
   GuidedContext5e,
   guidedCareer5e,
@@ -25,10 +31,10 @@ import {
 } from "@/services/wh/character/generation/5e/guided5e.ts";
 
 // Step 2 (pp. 36–37): roll on the species' column of the Random Class and Career Table, or choose a class and a career
-// (5e careers open to the species that have a level 1; guided creation makes a level 1 character, so later levels may
-// be missing). The roll sequence: keep the first
-// roll (two level 2 trappings), or roll two more and take one of the three (one).
-const props = defineProps<{ context: GuidedContext5e }>();
+// (careers open to the species that have a level 1; guided creation makes a level 1 character, so later levels may
+// be missing). The roll sequence: keep the first roll (two level 2 trappings), or roll two more and take one of the
+// three (one). Allow 4e content adds 4e careers to the choice only (HG-76); allow4eLocked keeps it on.
+const props = defineProps<{ context: GuidedContext5e; allow4eLocked: boolean }>();
 const state = defineModel<GuidedState5e>("state", { required: true });
 
 const species = computed(() => guidedSpecies5e(state.value));
@@ -60,13 +66,14 @@ function isKept(index: number): boolean {
 }
 
 const careerName = (id: string) => props.context.careers.find((x) => x.id === id)?.name ?? "Unknown career";
+const markedName = (x: { id: string; name: string }) => creationCareerName(x, props.context.fourECareerIds);
 
 // Choosing: a class, then one of its careers open to the species with a level 1.
 const offered = computed(() =>
   props.context.careers
     .filter((x) => species.value !== null && x.allowedForSpeciesWithRegion(species.value))
     .filter((x) => x.level1.exists)
-    .sort((a, b) => a.name.localeCompare(b.name)),
+    .sort((a, b) => markedName(a).localeCompare(markedName(b))),
 );
 const classOpts = computed(() =>
   careerClassList
@@ -87,7 +94,7 @@ const chosenClass = computed({
 const classCareers = computed(() => offered.value.filter((x) => x.careerClass === chosenClass.value));
 const careerOpts = computed(() => [
   { text: "—", value: null },
-  ...classCareers.value.map((x) => ({ text: x.name, value: x.id })),
+  ...classCareers.value.map((x) => ({ text: markedName(x), value: x.id })),
 ]);
 const chosenCareer = computed({
   get: () => (classCareers.value.some((x) => x.id === chosenId.value) ? chosenId.value : null),
@@ -146,12 +153,20 @@ const nameOf = (list: { id: string; name: string }[]) => (id: string) => list.fi
         </AppButton>
       </template>
     </SheetCell>
+    <SheetCell title="Allow 4e content" class="@md:col-span-2">
+      <FormCheckbox
+        aria-label="Allow 4e content"
+        :checked="state.allow4e"
+        :disabled="allow4eLocked"
+        @change="state.allow4e = !state.allow4e"
+      />
+    </SheetCell>
     <SheetSelect v-model="chosenClass" title="Or choose: class" :options="classOpts" />
     <SheetSelect v-model="chosenCareer" title="Career" :options="careerOpts" />
   </SheetTable>
   <div v-if="career !== null" class="p-4 border-l-4 border-brand bg-parchment-light rounded">
     <p class="font-semibold">
-      <TextLink routeName="career" :params="{ id: career.id }" noColour>{{ career.name }}</TextLink>
+      <TextLink routeName="career" :params="{ id: career.id }" noColour>{{ markedName(career) }}</TextLink>
       ({{ printClassName(career.careerClass) }})
     </p>
     <p class="mt-1">

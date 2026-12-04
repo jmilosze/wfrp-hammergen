@@ -16,7 +16,7 @@ import { Character } from "@/services/wh/character/character.ts";
 import { getFateFortune5e } from "./fate5e.ts";
 import { isEqualEntity } from "@/utils/equal.ts";
 import { GenerationProps5e } from "@/services/wh/character/generation/shared/generationProps.ts";
-import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
+import { EntityGroupMap } from "@/services/wh/character/generation/shared/groups.ts";
 import { getSpeciesAttributes5e } from "@/services/wh/character/rules/rules5e.ts";
 import { CreationChoices5e } from "./creation5e.ts";
 import { speciesFortuneBonus5e } from "./species5e.ts";
@@ -79,18 +79,26 @@ export const GUIDED_STEPS_5E: { id: GuidedStep5e; title: string }[] = [
   { id: "summary", title: "Summary" },
 ];
 
-// The 5e content guided creation works with (5e only, as the generator).
+// The content guided creation works with: 5e content plus, while the creation allows 4e content, Hammergen's 4e
+// careers and the 4e skills, talents and items that have no 5e version (HG-76).
 export interface GuidedContext5e {
   careers: Career[];
   skills: Skill[];
   talents: Talent[];
   items: Item[];
+  // The 5e talents: the sheet applies only their modifiers, so the preview does too.
+  modifierTalents: Talent[];
+  fourECareerIds: Set<string>;
+  // From 5e content only, so 5e careers and species never get 4e-only specialisations.
+  skillGroupMap: EntityGroupMap;
+  talentGroupMap: EntityGroupMap;
   generationProps: GenerationProps5e;
 }
 
 // A creation in progress. Rolls are kept until Start over, so going back never gives a new first roll.
 export interface GuidedState5e {
   step: GuidedStep5e;
+  allow4e: boolean;
   // Steps whose choice an earlier change cleared, until the player opens them.
   attention: GuidedStep5e[];
   speciesRolls: SpeciesRoll[];
@@ -107,6 +115,7 @@ export interface GuidedState5e {
 export function newGuidedState5e(): GuidedState5e {
   return {
     step: "species",
+    allow4e: false,
     attention: [],
     speciesRolls: [],
     species: null,
@@ -156,7 +165,7 @@ export function guidedSkillsContext5e(state: GuidedState5e, context: GuidedConte
     speciesSkills: species === null ? [] : (context.generationProps.speciesSkills[species] ?? []),
     speciesLanguages: species === null ? [] : (context.generationProps.speciesLanguages[species] ?? []),
     level1Skills: career === null ? [] : getCareerSkillsByLevel(career)[0],
-    skillGroupMap: resolveEntityGroups(context.skills),
+    skillGroupMap: context.skillGroupMap,
   };
 }
 
@@ -168,7 +177,7 @@ export function guidedTalentsContext5e(state: GuidedState5e, context: GuidedCont
     speciesTalents: species === null ? [] : (context.generationProps.speciesTalents[species] ?? []),
     randomTalents: context.generationProps.randomTalents,
     level1Talents: career === null ? [] : getCareerTalentsByLevel(career)[0],
-    talentGroupMap: resolveEntityGroups(context.talents),
+    talentGroupMap: context.talentGroupMap,
     talentList: context.talents,
     attributes: guidedAttributes5e(state),
   };
@@ -237,6 +246,7 @@ export function completeChoices5e(state: GuidedState5e, context: GuidedContext5e
     bonusTicks: trappingsContext.bonusTrappings,
     bonusFortune: speciesFortuneBonus5e(state.speciesRolls, state.species),
     bonusFate: fickleFateBonus5e(state),
+    allow4e: state.allow4e,
   };
 }
 
@@ -351,6 +361,6 @@ export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e):
     fate: fate + fickleFateBonus5e(state),
     fortune: fortune + speciesFortuneBonus5e(state.speciesRolls, state.species),
   });
-  character.hydrateTalentModifiers(context.talents);
+  character.hydrateTalentModifiers(context.modifierTalents);
   return character;
 }

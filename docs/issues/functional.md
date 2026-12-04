@@ -14,12 +14,34 @@ Data · 2026-11-13
 
 Found while checking HG-59 against the books. Shaman (Winds of Magic p. 141) has level 4 "New level 4"; the book calls it Shaman Lord. Oracle (Lustria p. 197) has level 4 "Will the Old Ones"; the book calls it Speaker of Truth. Rename both levels in all environments.
 
+### HG-77 Karak Ranger Deadeye misses two skills
+Data · 2026-12-04
+
+Found while fixing the 4e group members. The public 4e career "Karak Ranger - v2" (`672b3e8049960d00011c7871`, Dwarf Player's Guide p. 70) has only Intuition and Lore - Engineering or Geology at level 3 (Deadeye); the book also gives Navigation and Track. Add them in all environments.
+
+### HG-78 Double space in "Savant - Local -  Altdorf"
+Data · 2026-12-04
+
+The 4e variant of the public talent `5cfbf5dbf85c764dd8a5e90a` is named "Savant - Local -  Altdorf" with two spaces (the 5e variant is fine). Rename it to "Savant - Local - Altdorf" in all environments.
+
 ### HG-30 Content list misses an edition switch during loading
 Frontend · 2026-10-15
 
 `useWhList.loadWhList` (`composables/whList.ts`) returns at once while a load is running, so switching edition while a list loads keeps the old edition's list. A failed load also leaves `apiError` set after a later successful load.
 
 ## Features
+
+### HG-80 4e species for 5e characters that allow 4e content
+Frontend + Backend + Data · 2026-12-04
+
+With Allow 4e content, let 5e characters use the 4e species: the 53 regional variants of the five 5e species (e.g. Human (Middenheim), Norse, Halfling clans, Dwarf holds, High Elf kingdoms, Eonir) and Gnome and Ogre. Analysis (2026-12-04):
+- Already works for regions: 5e characteristics, Movement and Fate/Fortune look species up by family (`rules5e.ts`, `fate5e.ts`), careers count a region as its species, and description and name generation cover every species.
+- API: `character.go` refuses any species but the five for a 5e character; accept the 4e species when `allow4e` is on.
+- Sheet: the 5e species box lists `SPECIES_5E` only; with Allow 4e content add a region box (as on the 4e sheet) and Gnome and Ogre.
+- Gnome and Ogre have no 5e rules (the 5e book's appendix on 4e material, p. 364, says nothing about species), so these are decisions: characteristics (today 0; 4e values exist, but 5e changed Halfling and Dwarf values), Movement (today 0; 4e: 3 and 6), Fate/Fortune (`getFateFortune5e` throws for them; 4e has Fate/Resilience/extra points, Gnome 2/0/2, Ogre 0/3/1, with no clean formula to 5e), and size (Small and Large are 4e-only talents whose modifiers the 5e sheet doesn't apply, so both would be Average with wrong Wounds).
+- Species data: `generationProps5e` has species skills, talents and fluent languages for the five species only; it drives the generator, guided creation, the sheet's Add species skills/talents buttons and the Species marks. The 4e document has all 60 species and regions, in 4e's shape (fluent languages inside the skill list, 4e species talents, 4e-only talents such as Small, Large, Suffused With Ulgu, Ancestral Grudge, Resistance - Poison (Ingested), Vice - Food). Each needs a 5e entry: converted one by one, or the 4e lists taken as they are plus fluent languages.
+- Generator and guided creation: the species list follows the same Allow 4e toggle (turning it off drops a 4e species: the generator falls back to Human, guided creation clears the species and later steps); the species roll stays on the 5e table, and species without a column of the career table choose their career, as in 4e guided creation.
+- Proposed order: the sheet and the API first (with the rule values decided), the generator and guided creation once the species data exists. Open: all species and regions, or Gnome and Ogre only.
 
 ### HG-1 Read-only public links for your own characters and content
 Feature · 2026-10-06
@@ -30,19 +52,6 @@ Let a user share a character or custom content (careers, items, …) with anyone
 Feature · 2026-10-10
 
 Check how 4e supplement careers, species and qualities map to 5e (5e rulebook appendix on compatibility) and whether some should get 5e versions. Today 5e characters can use them through "Allow 4e content". Rule for adding 5e versions: link (add a 5e variant to the 4e document) only when the match is clearly 1-to-1; otherwise create a new 5e-only document.
-
-### HG-76 4e careers in 5e generated and guided characters
-Frontend · 2026-12-01
-
-The 5e generator and guided creation use 5e content only, even when the character allows 4e content. Let them offer 4e careers that have no 5e version (113 public ones, 110 with a level 1; Gnome- and Ogre-only careers drop out by species) when Allow 4e content is on. 4e careers can only be chosen: the career table roll stays 5e, so they never get the roll bonus. The 5e rules (characteristics, skill Advances, talents, levels 2–4, tracker ticks, XP) work on 4e careers unchanged. To do (local snapshot counts, 2026-12-01):
-- The built character must keep `allow4e`: `generateCharacter5e` and `buildCharacter5e` make a new character with it off, and the result replaces the sheet. This is already a bug: ticking Allow 4e on a new character and then generating unticks it.
-- The Allow 4e checkbox is on the sheet, below the Quick start strip, and hidden while guided creation is open. Proposed: the same one-way checkbox (with its confirmation) beside the generator's career select and in the guided career step, setting the same flag.
-- Pass the 5e content plus 4e content that has no 5e version (`withAllowed`) for careers, skills, talents and items, and wait for the 4e lists to load. Today `rollCareerTrappings` silently drops trappings that aren't in the list (154 entries of 43 4e-only items in 45 careers); 4e-only talents (50, in 49 careers, e.g. Tireless, Crew Commander) and skills (37, in 38 careers) would show as ids and have no max rank.
-- Resolve group skills and talents from 5e content only. From the combined lists, 5e careers and species would get 4e-only specialisations: Sail gains 18 ships, Melee gains Parry, Perform gains Card Tricks.
-- Mark 4e careers in the career selects (4e "Sailor" and 5e "Sailor" share a name).
-- Seafarer: 9 of these careers are class Seafarer, which has no class trappings in `generationProps5e`. Proposed: none for now.
-- Known quirks that stay: 4e "X or Y" skills (e.g. "Lore - Local or Politics", "Melee - Basic or Two-Handed") come as 4e skills; modifiers of 4e talents are not applied (the sheet warns).
-- Update the 5e generator help ("using 5e content only"), the comments in `EditCharacter5e.vue`, `docs/architecture.md` and the Updates page.
 
 ### HG-75 5e variants for Temple of Spite content
 Feature · 2026-11-17

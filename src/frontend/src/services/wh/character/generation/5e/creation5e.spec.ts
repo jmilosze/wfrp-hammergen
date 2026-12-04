@@ -30,11 +30,13 @@ describe("buildCharacter5e", () => {
     coins: [30, 1, 0],
     bonusFortune: 1,
     bonusFate: 1,
+    allow4e: true,
   };
 
   test("gives exactly the chosen values", () => {
     const character = buildCharacter5e(choices);
     expect(character.edition).toBe("5e");
+    expect(character.allow4e).toBe(true);
     expect(character.name).toBe("Anna");
     expect(character.description).toBe("Tall");
     expect(character.notes).toBe("Ambition: own an inn");
