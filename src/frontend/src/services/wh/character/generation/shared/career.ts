@@ -51,3 +51,9 @@ export function canKeepCareerRoll(rolls: CareerRoll[], index: number, species: S
 export function pickedCareer(rolls: CareerRoll[], pick: CareerPick): string {
   return "chosen" in pick ? pick.chosen : rolls[pick.fromRoll].career;
 }
+
+// A career's name in the generator's and guided creation's lists, marked when it is a 4e career offered to a 5e
+// character (HG-76; 4e and 5e careers can share a name, e.g. Sailor).
+export function creationCareerName(career: { id: string; name: string }, fourECareerIds: Set<string>): string {
+  return fourECareerIds.has(career.id) ? `${career.name} (4e)` : career.name;
+}

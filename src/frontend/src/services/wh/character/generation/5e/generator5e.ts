@@ -9,7 +9,6 @@ import {
   getCareerSkillsByLevel,
   getCareerTalentsByLevel,
 } from "@/services/wh/content/career.ts";
-import { Skill } from "@/services/wh/content/skill.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { Item } from "@/services/wh/content/item.ts";
 import { GenerationProps5e } from "@/services/wh/character/generation/shared/generationProps.ts";
@@ -17,7 +16,7 @@ import { randomOptions, rollDice, RollDiceFn, selectRandom, SelectRandomFn } fro
 import { sumAttributes, zeroAttributes } from "@/services/wh/core/attributes.ts";
 import { mergeEntries } from "@/utils/idNumberValue.ts";
 import { getSpeciesAttributes5e } from "@/services/wh/character/rules/rules5e.ts";
-import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
+import { EntityGroupMap } from "@/services/wh/character/generation/shared/groups.ts";
 import { chooseConcreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
 import {
   calculateMaxTalentRanks,
@@ -44,10 +43,14 @@ export interface CharacterGeneration5eContext {
   species: SpeciesWithRegion;
   career: Career;
   level: GenerationLevel;
-  skills: Skill[];
+  // With allow4e, talents and items include the 4e ones that have no 5e version (HG-76).
   talents: Talent[];
   items: Item[];
+  // From 5e content only, so 5e careers and species never get 4e-only specialisations.
+  skillGroupMap: EntityGroupMap;
+  talentGroupMap: EntityGroupMap;
   generationProps: GenerationProps5e;
+  allow4e: boolean;
 }
 
 export interface CharacterGeneration5eRandomFns {
@@ -67,12 +70,11 @@ export function generateCharacter5e(
   // specialisations as level 1.
   const careerSkillsByLevel = chooseConcreteCareerSkills(
     getCareerSkillsByLevel(career),
-    resolveEntityGroups(context.skills),
+    context.skillGroupMap,
     selectRandomFn,
   );
-  const talentGroupMap = resolveEntityGroups(context.talents);
   const careerTalentsByLevel = getCareerTalentsByLevel(career).map((x) =>
-    resolveAvailableTalents(x, talentGroupMap, selectRandomFn),
+    resolveAvailableTalents(x, context.talentGroupMap, selectRandomFn),
   );
 
   const choices = randomCreationChoices5e(
@@ -153,12 +155,12 @@ function randomCreationChoices5e(
   const speciesSkills = generateSpeciesSkills5e(
     generationProps.speciesSkills[species],
     generationProps.speciesLanguages[species],
-    resolveEntityGroups(context.skills),
+    context.skillGroupMap,
     selectRandomFn,
   );
   const speciesTalents = generateSpeciesTalents(
     generationProps.speciesTalents[species],
-    resolveEntityGroups(context.talents),
+    context.talentGroupMap,
     generationProps.randomTalents,
     selectRandomFn,
     rollDiceFn,
@@ -194,5 +196,6 @@ function randomCreationChoices5e(
     coins: [startingCoins[0] + careerCoins[0], startingCoins[1] + careerCoins[1], startingCoins[2] + careerCoins[2]],
     bonusFortune: 0,
     bonusFate: 0,
+    allow4e: context.allow4e,
   };
 }

@@ -40,6 +40,8 @@ export interface CreationChoices5e {
   // Keeping the first species roll (p. 23) and Oh Fickle Fate (p. 40).
   bonusFortune: number;
   bonusFate: number;
+  // Whether the character allows 4e content (HG-76): set when 4e careers were offered.
+  allow4e: boolean;
 }
 
 export function buildCharacter5e(choices: CreationChoices5e): Character {
@@ -57,6 +59,7 @@ export function buildCharacter5e(choices: CreationChoices5e): Character {
     id: NEW_ID,
     edition: "5e",
     source: defaultSource(),
+    allow4e: choices.allow4e,
     name: choices.name,
     species: choices.species,
     career: { id: choices.career.id, number: 1 },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isNew, NEW_ID } from "@/services/wh/core/entity.ts";
+import { isNew, NEW_ID, Visibility } from "@/services/wh/core/entity.ts";
 import TextLink from "@/components/ui/TextLink.vue";
 import { Edition } from "@/services/wh/core/edition.ts";
 import LoadErrors from "@/components/ui/LoadErrors.vue";
@@ -8,7 +8,7 @@ import { defaultSource } from "@/services/wh/core/source.ts";
 import { useCharacterContent, useCharacterEdit, useGenerationCareers } from "@/composables/characterEdit.ts";
 import { authRequest } from "@/services/auth.ts";
 import { Character, characterApi } from "@/services/wh/character/character.ts";
-import { computed, ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import EditorFooter from "@/components/editor/EditorFooter.vue";
 import { printSize } from "@/services/wh/character/size.ts";
 import { printSpeciesWithRegion, SpeciesWithRegion } from "@/services/wh/core/species.ts";
@@ -61,6 +61,8 @@ import { buildCharacter5e, CreationChoices5e } from "@/services/wh/character/gen
 import { guidedStarted5e, newGuidedState5e } from "@/services/wh/character/generation/5e/guided5e.ts";
 import { useLeaveWarning } from "@/composables/leaveWarning.ts";
 import { populateStatusAndStanding } from "@/services/wh/character/generation/shared/status.ts";
+import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
+import { creationCareerName } from "@/services/wh/character/generation/shared/career.ts";
 
 const props = defineProps<{
   id: string;
@@ -83,7 +85,23 @@ const newCharacter = new Character({
 const { wh, canEdit, submitForm, deleteItem, hasChanged, submissionState, resetForm, showSubmissionStatus } =
   useCharacterEdit(newCharacter, props.character, characterApi(authRequest), EDITION);
 
-const content = useCharacterContent(wh, EDITION);
+// Allow 4e content in the generator and guided creation (HG-76). Ticked on the sheet (one-way), it is on and locked
+// in both; otherwise each has its own toggle, which goes into the character it creates (guided creation's is part of
+// its state, so it is kept when guided creation is closed).
+const allow4eConfirmed = ref(false);
+const generatorAllow4e = ref(false);
+// Guided creation replaces the sheet while it is open. Its state stays here, so closing it and coming back
+// resumes it; leaving the page while it has a choice made asks first.
+const guidedOpen = ref(false);
+const guidedState = ref(newGuidedState5e());
+watchEffect(() => {
+  if (allow4eConfirmed.value) {
+    generatorAllow4e.value = true;
+    guidedState.value.allow4e = true;
+  }
+});
+
+const content = useCharacterContent(wh, EDITION, () => generatorAllow4e.value || guidedState.value.allow4e);
 const generationPropsUtils = useGenerationProps5e(authRequest);
 generationPropsUtils.loadGenerationProps();
 
@@ -110,13 +128,32 @@ const itemMarksOfCharacter = computed(() =>
   itemMarks(wh.value, currentCareer.value, generationPropsUtils.generationProps.value),
 );
 
-// The generator uses 5e content only, whether or not 4e content is allowed.
+// The content the generator and guided creation work with: 5e content plus, with allow4e, Hammergen's 4e careers and
+// the 4e skills, talents and items that have no 5e version (custom 4e careers are not offered). Group skills and
+// talents come from 5e content only.
+const creationGroupMaps = computed(() => ({
+  skillGroupMap: resolveEntityGroups(content.skills.own.whList.value),
+  talentGroupMap: resolveEntityGroups(content.talents.own.whList.value),
+}));
+function creationContent(allow4e: boolean) {
+  const careers4e = allow4e ? content.careers.notIn5e.value.filter((x) => x.visibility === Visibility.Public) : [];
+  return {
+    careers: [...content.careers.own.whList.value, ...careers4e],
+    skills: [...content.skills.own.whList.value, ...(allow4e ? content.skills.notIn5e.value : [])],
+    talents: [...content.talents.own.whList.value, ...(allow4e ? content.talents.notIn5e.value : [])],
+    items: [...content.items.own.whList.value, ...(allow4e ? content.items.notIn5e.value : [])],
+    fourECareerIds: new Set(careers4e.map((x) => x.id)),
+    ...creationGroupMaps.value,
+  };
+}
+const generatorContent = computed(() => creationContent(generatorAllow4e.value));
+
 const generationDataLoading = computed(
   () =>
-    content.careers.own.loading.value ||
-    content.skills.own.loading.value ||
-    content.talents.own.loading.value ||
-    content.items.own.loading.value ||
+    content.careers.loading.value ||
+    content.skills.loading.value ||
+    content.talents.loading.value ||
+    content.items.loading.value ||
     generationPropsUtils.loading.value,
 );
 
@@ -157,7 +194,8 @@ const selectedGenSpecies = ref(SpeciesWithRegion.HumanReikland);
 const selectedGenLevel = ref<1 | 2 | 3 | 4>(1);
 const { careerOpts, selectedCareer: selectedGenCareer } = useGenerationCareers(
   selectedGenSpecies,
-  content.careers.own.whList,
+  computed(() => generatorContent.value.careers),
+  computed(() => generatorContent.value.fourECareerIds),
 );
 
 const isGenerationDisabled = computed(() => generationDataLoading.value || careerOpts.value.length === 0);
@@ -186,7 +224,8 @@ function rollCharacter() {
   if (isGenerationDisabled.value) {
     return;
   }
-  const career = content.careers.own.whList.value.find((x) => x.id === selectedGenCareer.value);
+  const { careers, talents, items, skillGroupMap, talentGroupMap } = generatorContent.value;
+  const career = careers.find((x) => x.id === selectedGenCareer.value);
   if (!career) {
     return;
   }
@@ -195,25 +234,19 @@ function rollCharacter() {
       species: selectedGenSpecies.value,
       career,
       level: selectedGenLevel.value,
-      skills: content.skills.own.whList.value,
-      talents: content.talents.own.whList.value,
-      items: content.items.own.whList.value,
+      talents,
+      items,
+      skillGroupMap,
+      talentGroupMap,
       generationProps: generationPropsUtils.generationProps.value,
+      allow4e: generatorAllow4e.value,
     }),
   );
   guidedSummary.value = "";
 }
 
-// Guided creation replaces the sheet while it is open. Its state stays here, so closing it and coming back
-// resumes it; leaving the page while it has a choice made asks first.
-const guidedOpen = ref(false);
-const guidedState = ref(newGuidedState5e());
-// Guided creation uses 5e content only, as the generator.
 const guidedContext = computed(() => ({
-  careers: content.careers.own.whList.value,
-  skills: content.skills.own.whList.value,
-  talents: content.talents.own.whList.value,
-  items: content.items.own.whList.value,
+  ...creationContent(guidedState.value.allow4e),
   generationProps: generationPropsUtils.generationProps.value,
 }));
 // What guided creation last created, shown in the start strip; cleared when generating.
@@ -222,7 +255,7 @@ useLeaveWarning(computed(() => guidedOpen.value && guidedStarted5e(guidedState.v
 
 function finishGuided(choices: CreationChoices5e) {
   showCharacter(buildCharacter5e(choices));
-  guidedSummary.value = `${printSpeciesWithRegion(choices.species)} · ${choices.career.name}`;
+  guidedSummary.value = `${printSpeciesWithRegion(choices.species)} · ${creationCareerName(choices.career, guidedContext.value.fourECareerIds)}`;
   guidedOpen.value = false;
 }
 
@@ -243,6 +276,7 @@ const allow4eOpen = ref(false);
 // Turning on 4e content is one-way: it asks for confirmation and cannot be undone once saved.
 function confirmAllow4e() {
   wh.value.allow4e = true;
+  allow4eConfirmed.value = true;
   allow4eOpen.value = false;
 }
 
@@ -288,19 +322,29 @@ const modifierAttributes = computed(() => {
           <SheetSelect v-model="selectedGenCareer" title="Career" :options="careerOpts" />
           <SheetSelect v-model="selectedGenLevel" title="Level" :options="levelOpts" />
         </SheetTable>
+        <label class="flex items-center gap-2 mt-2">
+          <FormCheckbox
+            :checked="generatorAllow4e"
+            :disabled="allow4eConfirmed"
+            @change="generatorAllow4e = !generatorAllow4e"
+          />
+          Allow 4e content
+        </label>
       </template>
       <template #hint>
         <p class="my-1">
-          A level 1 character is generated following the character creation chapter of the 5e rulebook, using 5e content
-          only. Species and career are chosen, not rolled, so the bonuses for keeping a rolled species or career are not
-          given.
+          A level 1 character is generated following the character creation chapter of the 5e rulebook. Species and
+          career are chosen, not rolled, so the bonuses for keeping a rolled species or career are not given.
         </p>
         <p class="my-1">
           Characteristics are rolled and kept in order: the 6 extra points are spread at random over the 3
           characteristics of the first career level and added to the rolls.
         </p>
         <p class="my-1">
-          The career box lists the 5e careers open to the selected species, including your custom 5e careers.
+          The career box lists the 5e careers open to the selected species, including your custom 5e careers. With Allow
+          4e content ticked, it also lists Hammergen's 4e careers that have no 5e version, marked (4e), and the
+          generated character allows 4e content; once saved, that cannot be turned off. Group skills and talents (e.g.
+          Lore (Any)) are always picked from 5e content.
         </p>
         <p class="my-1">
           The character gets the trappings of its class and the trappings and money of every career level up to the
@@ -321,6 +365,7 @@ const modifierAttributes = computed(() => {
     v-if="guidedOpen"
     v-model:state="guidedState"
     :context="guidedContext"
+    :allow4eLocked="allow4eConfirmed"
     @finish="finishGuided"
     @close="guidedOpen = false"
   />

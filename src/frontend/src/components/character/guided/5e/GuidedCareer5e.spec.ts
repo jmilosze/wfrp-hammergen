@@ -20,12 +20,13 @@ const generationProps = {
   careerTable: { [SpeciesWithRegion.HumanReikland]: [{ id: soldier.id, minRoll: 1, maxRoll: 101 }] },
 };
 
-function mountStep(state: GuidedState5e) {
+function mountStep(state: GuidedState5e, allow4eLocked = false) {
   const wrapper = mount(GuidedCareer5e, {
     props: {
       state,
       "onUpdate:state": (value: GuidedState5e) => wrapper.setProps({ state: value }),
       context: testGuidedContext5e({ careers: [soldier], generationProps }),
+      allow4eLocked,
     },
     global: { stubs: componentStubs },
   });
@@ -74,7 +75,11 @@ describe("GuidedCareer5e", () => {
     empty.species = [Species.Human];
     empty.level1.exists = false;
     const wrapper = mount(GuidedCareer5e, {
-      props: { state: human(), context: testGuidedContext5e({ careers: [soldier, short, empty], generationProps }) },
+      props: {
+        state: human(),
+        context: testGuidedContext5e({ careers: [soldier, short, empty], generationProps }),
+        allow4eLocked: false,
+      },
       global: { stubs: componentStubs },
     });
     const careers = wrapper
@@ -83,6 +88,43 @@ describe("GuidedCareer5e", () => {
       .map((x) => x.text());
     expect(careers).toContain("Short");
     expect(careers).not.toContain("Empty");
+  });
+
+  test("marks the 4e careers in the career list", () => {
+    const sailor4e = testCareer();
+    sailor4e.id = "sailor4e";
+    sailor4e.name = "Sailor";
+    sailor4e.species = [Species.Human];
+    const wrapper = mount(GuidedCareer5e, {
+      props: {
+        state: human(),
+        context: testGuidedContext5e({
+          careers: [soldier, sailor4e],
+          fourECareerIds: new Set(["sailor4e"]),
+          generationProps,
+        }),
+        allow4eLocked: false,
+      },
+      global: { stubs: componentStubs },
+    });
+    const careers = wrapper
+      .findAll("select")[1]
+      .findAll("option")
+      .map((x) => x.text());
+    expect(careers).toEqual(["—", "Sailor (4e)", "Soldier"]);
+  });
+
+  test("Allow 4e content toggles the creation's flag, and stays on when the sheet allows 4e content", async () => {
+    const state = human();
+    const checkbox = mountStep(state).find("input[type=checkbox]");
+    await checkbox.trigger("change");
+    expect(state.allow4e).toBe(true);
+    await checkbox.trigger("change");
+    expect(state.allow4e).toBe(false);
+
+    const locked = human();
+    locked.allow4e = true;
+    expect(mountStep(locked, true).find("input[type=checkbox]").attributes()).toHaveProperty("disabled");
   });
 
   test("choosing a career gives no level 2 trappings", async () => {

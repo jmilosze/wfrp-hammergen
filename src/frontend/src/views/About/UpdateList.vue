@@ -13,6 +13,15 @@ const showAll = ref(false);
   <PageHeader title="Updates" />
   <section>
     <h2 class="mt-6 mb-2 text-2xl font-semibold">2026</h2>
+    <UpdateEntry date="4 Dec 2026" title="4th Edition careers for 5th Edition characters">
+      <p>
+        The 5th Edition generator and guided creation can now offer Hammergen's 4th Edition careers that have no 5th
+        Edition version, such as the Seafarer careers of Sea of Claws. Tick Allow 4e content next to the career choice:
+        4e careers are marked (4e), follow the 5e rules and bring their 4e skills, talents and trappings, and the new
+        character allows 4e content (once saved, that can't be turned off). Rolling for a career in guided creation
+        stays on the 5e table.
+      </p>
+    </UpdateEntry>
     <UpdateEntry date="1 Dec 2026" title="4th Edition career trappings and guided creation">
       <p>
         4th Edition careers, from the core rulebook and the supplements, now list their trappings and money one by one,

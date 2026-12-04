@@ -3,6 +3,7 @@ import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { Skill } from "@/services/wh/content/skill.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { GenerationProps5e } from "@/services/wh/character/generation/shared/generationProps.ts";
+import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import { GuidedContext5e } from "./guided5e.ts";
 
 export const testSkills5e = [
@@ -33,13 +34,17 @@ export const genProps5e: GenerationProps5e = {
   careerTable: {},
 };
 
-// A guided creation context with the test skills, talents and generation data; careers and items as given.
+// A guided creation context with the test skills, talents and generation data (no 4e content); careers and items as
+// given.
 export function testGuidedContext5e(context: Partial<GuidedContext5e> = {}): GuidedContext5e {
   return {
     careers: [],
     skills: testSkills5e,
     talents: testTalents5e,
     items: [],
+    fourECareerIds: new Set(),
+    skillGroupMap: resolveEntityGroups(testSkills5e),
+    talentGroupMap: resolveEntityGroups(testTalents5e),
     generationProps: genProps5e,
     ...context,
   };
