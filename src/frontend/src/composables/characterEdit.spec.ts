@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { nextTick, ref } from "vue";
 import { AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import { useCharacterContent, useCharacterEdit, useGenerationCareers } from "./characterEdit.ts";
+import { useCharacterContent, useCharacterEdit, useCreationAllow4e, useGenerationCareers } from "./characterEdit.ts";
+import { newGuidedState5e } from "@/services/wh/character/generation/5e/guided5e.ts";
 import { authRequest } from "@/services/auth.ts";
 import { ApiResponse, CharacterApiResponse, WhApi } from "@/services/wh/core/api.ts";
 import { Edition } from "@/services/wh/core/edition.ts";
@@ -210,6 +211,31 @@ describe("useGenerationCareers", () => {
     const { selectedCareer } = useGenerationCareers(ref(SpeciesWithRegion.HumanReikland), ref([]), new Set());
 
     expect(selectedCareer.value).toBe("");
+  });
+});
+
+describe("useCreationAllow4e", () => {
+  test("the character a creation makes sets both toggles", () => {
+    const guidedState = ref(newGuidedState5e());
+    const { generator, created } = useCreationAllow4e(guidedState);
+
+    created(true);
+    expect([generator.value, guidedState.value.allow4e]).toEqual([true, true]);
+    created(false);
+    expect([generator.value, guidedState.value.allow4e]).toEqual([false, false]);
+  });
+
+  test("ticked on the sheet, both toggles are on and locked, also after Start over", async () => {
+    const guidedState = ref(newGuidedState5e());
+    const { locked, generator, confirm } = useCreationAllow4e(guidedState);
+
+    confirm();
+    await nextTick();
+    expect([locked.value, generator.value, guidedState.value.allow4e]).toEqual([true, true, true]);
+
+    guidedState.value = newGuidedState5e();
+    await nextTick();
+    expect(guidedState.value.allow4e).toBe(true);
   });
 });
 

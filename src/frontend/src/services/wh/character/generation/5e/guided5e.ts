@@ -86,7 +86,8 @@ export interface GuidedContext5e {
   skills: Skill[];
   talents: Talent[];
   items: Item[];
-  // The 4e careers in careers, marked in the lists.
+  // The 5e talents: the sheet applies only their modifiers, so the preview does too.
+  modifierTalents: Talent[];
   fourECareerIds: Set<string>;
   // From 5e content only, so 5e careers and species never get 4e-only specialisations.
   skillGroupMap: EntityGroupMap;
@@ -97,7 +98,6 @@ export interface GuidedContext5e {
 // A creation in progress. Rolls are kept until Start over, so going back never gives a new first roll.
 export interface GuidedState5e {
   step: GuidedStep5e;
-  // Offer 4e careers; the finished character allows 4e content.
   allow4e: boolean;
   // Steps whose choice an earlier change cleared, until the player opens them.
   attention: GuidedStep5e[];
@@ -361,6 +361,6 @@ export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e):
     fate: fate + fickleFateBonus5e(state),
     fortune: fortune + speciesFortuneBonus5e(state.speciesRolls, state.species),
   });
-  character.hydrateTalentModifiers(context.talents);
+  character.hydrateTalentModifiers(context.modifierTalents);
   return character;
 }

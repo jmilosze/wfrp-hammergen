@@ -1,4 +1,4 @@
-import { computed, MaybeRefOrGetter, Ref, ref, toValue, watch } from "vue";
+import { computed, MaybeRefOrGetter, Ref, ref, toValue, watch, watchEffect } from "vue";
 import { useAuth } from "./auth.ts";
 import { LoadState, useWhList } from "./whList.ts";
 import { ApiHeaders, ContentApi, WhApi } from "@/services/wh/core/api.ts";
@@ -17,6 +17,7 @@ import { talentApi } from "@/services/wh/content/talent.ts";
 import { traitApi } from "@/services/wh/content/trait.ts";
 import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { creationCareerName } from "@/services/wh/character/generation/shared/career.ts";
+import { GuidedState5e } from "@/services/wh/character/generation/5e/guided5e.ts";
 
 // useCharacterEdit edits a single-edition entity (a character of the given edition): the loaded one, or a new one
 // started from whInstance when nothing is loaded.
@@ -230,4 +231,31 @@ export function useGenerationCareers(
   );
 
   return { careerOpts, selectedCareer };
+}
+
+// useCreationAllow4e is Allow 4e content in the 5e generator and guided creation (HG-76). Ticked on the sheet by hand
+// (confirm), it is on and locked in both, also after guided creation's Start over. Otherwise each has its own toggle
+// (guided creation's is in its state, so it is kept when guided creation is closed), and the character either one
+// makes sets both (created), so the next creation starts from the sheet's value.
+export function useCreationAllow4e(guidedState: Ref<GuidedState5e>) {
+  const locked = ref(false);
+  const generator = ref(false);
+
+  watchEffect(() => {
+    if (locked.value) {
+      generator.value = true;
+      guidedState.value.allow4e = true;
+    }
+  });
+
+  function confirm() {
+    locked.value = true;
+  }
+
+  function created(allow4e: boolean) {
+    generator.value = allow4e;
+    guidedState.value.allow4e = allow4e;
+  }
+
+  return { locked, generator, confirm, created };
 }

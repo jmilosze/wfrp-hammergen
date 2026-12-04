@@ -154,7 +154,12 @@ const nameOf = (list: { id: string; name: string }[]) => (id: string) => list.fi
       </template>
     </SheetCell>
     <SheetCell title="Allow 4e content" class="@md:col-span-2">
-      <FormCheckbox :checked="state.allow4e" :disabled="allow4eLocked" @change="state.allow4e = !state.allow4e" />
+      <FormCheckbox
+        aria-label="Allow 4e content"
+        :checked="state.allow4e"
+        :disabled="allow4eLocked"
+        @change="state.allow4e = !state.allow4e"
+      />
     </SheetCell>
     <SheetSelect v-model="chosenClass" title="Or choose: class" :options="classOpts" />
     <SheetSelect v-model="chosenCareer" title="Career" :options="careerOpts" />

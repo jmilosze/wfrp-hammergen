@@ -42,6 +42,7 @@ export function testGuidedContext5e(context: Partial<GuidedContext5e> = {}): Gui
     skills: testSkills5e,
     talents: testTalents5e,
     items: [],
+    modifierTalents: testTalents5e,
     fourECareerIds: new Set(),
     skillGroupMap: resolveEntityGroups(testSkills5e),
     talentGroupMap: resolveEntityGroups(testTalents5e),

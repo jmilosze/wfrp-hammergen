@@ -5,10 +5,15 @@ import { Edition } from "@/services/wh/core/edition.ts";
 import LoadErrors from "@/components/ui/LoadErrors.vue";
 import PageHeader from "@/components/ui/PageHeader.vue";
 import { defaultSource } from "@/services/wh/core/source.ts";
-import { useCharacterContent, useCharacterEdit, useGenerationCareers } from "@/composables/characterEdit.ts";
+import {
+  useCharacterContent,
+  useCharacterEdit,
+  useCreationAllow4e,
+  useGenerationCareers,
+} from "@/composables/characterEdit.ts";
 import { authRequest } from "@/services/auth.ts";
 import { Character, characterApi } from "@/services/wh/character/character.ts";
-import { computed, ref, watchEffect } from "vue";
+import { computed, ref } from "vue";
 import EditorFooter from "@/components/editor/EditorFooter.vue";
 import { printSize } from "@/services/wh/character/size.ts";
 import { printSpeciesWithRegion, SpeciesWithRegion } from "@/services/wh/core/species.ts";
@@ -85,21 +90,16 @@ const newCharacter = new Character({
 const { wh, canEdit, submitForm, deleteItem, hasChanged, submissionState, resetForm, showSubmissionStatus } =
   useCharacterEdit(newCharacter, props.character, characterApi(authRequest), EDITION);
 
-// Allow 4e content in the generator and guided creation (HG-76). Ticked on the sheet (one-way), it is on and locked
-// in both; otherwise each has its own toggle, which goes into the character it creates (guided creation's is part of
-// its state, so it is kept when guided creation is closed).
-const allow4eConfirmed = ref(false);
-const generatorAllow4e = ref(false);
 // Guided creation replaces the sheet while it is open. Its state stays here, so closing it and coming back
 // resumes it; leaving the page while it has a choice made asks first.
 const guidedOpen = ref(false);
 const guidedState = ref(newGuidedState5e());
-watchEffect(() => {
-  if (allow4eConfirmed.value) {
-    generatorAllow4e.value = true;
-    guidedState.value.allow4e = true;
-  }
-});
+const {
+  locked: allow4eLocked,
+  generator: generatorAllow4e,
+  confirm: confirmCreationAllow4e,
+  created: allow4eCreated,
+} = useCreationAllow4e(guidedState);
 
 const content = useCharacterContent(wh, EDITION, () => generatorAllow4e.value || guidedState.value.allow4e);
 const generationPropsUtils = useGenerationProps5e(authRequest);
@@ -128,9 +128,8 @@ const itemMarksOfCharacter = computed(() =>
   itemMarks(wh.value, currentCareer.value, generationPropsUtils.generationProps.value),
 );
 
-// The content the generator and guided creation work with: 5e content plus, with allow4e, Hammergen's 4e careers and
-// the 4e skills, talents and items that have no 5e version (custom 4e careers are not offered). Group skills and
-// talents come from 5e content only.
+// Custom 4e careers are not offered (decided 2026-12-04). Groups come from 5e content only, so 5e careers and species
+// never get 4e-only specialisations.
 const creationGroupMaps = computed(() => ({
   skillGroupMap: resolveEntityGroups(content.skills.own.whList.value),
   talentGroupMap: resolveEntityGroups(content.talents.own.whList.value),
@@ -142,6 +141,7 @@ function creationContent(allow4e: boolean) {
     skills: [...content.skills.own.whList.value, ...(allow4e ? content.skills.notIn5e.value : [])],
     talents: [...content.talents.own.whList.value, ...(allow4e ? content.talents.notIn5e.value : [])],
     items: [...content.items.own.whList.value, ...(allow4e ? content.items.notIn5e.value : [])],
+    modifierTalents: content.talents.own.whList.value,
     fourECareerIds: new Set(careers4e.map((x) => x.id)),
     ...creationGroupMaps.value,
   };
@@ -242,6 +242,7 @@ function rollCharacter() {
       allow4e: generatorAllow4e.value,
     }),
   );
+  allow4eCreated(generatorAllow4e.value);
   guidedSummary.value = "";
 }
 
@@ -255,6 +256,7 @@ useLeaveWarning(computed(() => guidedOpen.value && guidedStarted5e(guidedState.v
 
 function finishGuided(choices: CreationChoices5e) {
   showCharacter(buildCharacter5e(choices));
+  allow4eCreated(choices.allow4e);
   guidedSummary.value = `${printSpeciesWithRegion(choices.species)} · ${creationCareerName(choices.career, guidedContext.value.fourECareerIds)}`;
   guidedOpen.value = false;
 }
@@ -276,7 +278,7 @@ const allow4eOpen = ref(false);
 // Turning on 4e content is one-way: it asks for confirmation and cannot be undone once saved.
 function confirmAllow4e() {
   wh.value.allow4e = true;
-  allow4eConfirmed.value = true;
+  confirmCreationAllow4e();
   allow4eOpen.value = false;
 }
 
@@ -325,7 +327,7 @@ const modifierAttributes = computed(() => {
         <label class="flex items-center gap-2 mt-2">
           <FormCheckbox
             :checked="generatorAllow4e"
-            :disabled="allow4eConfirmed"
+            :disabled="allow4eLocked"
             @change="generatorAllow4e = !generatorAllow4e"
           />
           Allow 4e content
@@ -365,7 +367,7 @@ const modifierAttributes = computed(() => {
     v-if="guidedOpen"
     v-model:state="guidedState"
     :context="guidedContext"
-    :allow4eLocked="allow4eConfirmed"
+    :allow4eLocked="allow4eLocked"
     @finish="finishGuided"
     @close="guidedOpen = false"
   />
