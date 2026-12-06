@@ -17,7 +17,7 @@ Read these before working on something non-trivial:
 
 # Working rules
 
-- **Never commit, create branches or deploy.** Leave changes uncommitted; the owner commits and deploys.
+- **Every change goes through a pull request.** Create a new branch from an up-to-date `main`, commit the change there, push the branch and open a PR against `main` (a ruleset on `main` rejects direct pushes). If `gh` isn't logged in, push the branch and give the owner the PR link. Never merge PRs and never deploy: the owner merges and deploys.
 - **Ask before:** using `gcloud`, running integration tests, restarting or stopping the owner's local servers (API on :8080, Vite on :5173), and every write to staging or production data.
 - Never print secrets (e.g. values from `deployment/gcp/*/config.json`).
 - **Every data import, data fix and data a deploy needs follows "Changing data: required procedure" in `docs/operations.md`**: local first (start MongoDB if it isn't running), with the type check (`go run ./cmd/checkdata`) and the API checks passing locally before staging or production is touched; the same checks after each environment; a production backup before the production write.

@@ -94,7 +94,7 @@ A script's own "Verification passed" only re-reads the values the script wrote; 
 
 ## Deploying
 
-- The owner deploys and commits; agents don't commit, create branches or deploy.
+- Changes reach `main` only through pull requests (a ruleset on `main` rejects direct pushes): agents commit on a new branch and open the PR; the owner merges and deploys.
 - GitHub Actions, started by hand (`workflow_dispatch`) with the environment (staging or production):
   - `deploy-backend`: builds `src/Dockerfile` (base images from `mirror.gcr.io` to avoid Docker Hub rate limits), pushes to Artifact Registry and deploys Cloud Run `hammergen-<env>`.
   - `deploy-frontend`: builds with `npm run build_gcp_<env>` and deploys to Firebase Hosting.
