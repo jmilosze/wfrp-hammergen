@@ -103,3 +103,15 @@ A script's own "Verification passed" only re-reads the values the script wrote; 
 - Maintenance mode: `HAMMERGEN_MAINTENANCE_ENABLED` on Cloud Run; the frontend shows a maintenance page while it is on.
 - Indexes: the API creates its MongoDB indexes at startup when `HAMMERGEN_MONGODB_CREATE_USER_INDEXES` (unique `username`) and `HAMMERGEN_MONGODB_CREATE_WH_INDEXES` (unique `name` on `other`, `ownerid` and `visibility` on the content collections) are on. It skips a field that already has an index, whatever its name (production names some after the field, e.g. `name`), and stops if that index differs in uniqueness, so they can stay on. Cloud Run deploys keep the service's environment variables, so a flag set once stays set.
 - After an Atlas tier change, restart the Cloud Run instances (deploy a new revision): instances started before the change can keep failing to connect.
+
+## Database reads (HG-50)
+
+The API logs one `db reads` line per request that queried MongoDB: `method`, `route` (e.g. `/api/wh/character/:whId`), the `edition` and `full` query parameters, `status`, `dbBytes` (the summed size of MongoDB's replies) and `dbCommands`. It carries the request's trace, so it joins with the `user log` line of the same request. `dbBytes` counts uncompressed replies; server heartbeats and startup index checks are not counted, so Cloud Run's `container/network/received_bytes_count` stays the total on the wire. Production logs reach BigQuery through the `logs-to-big-query` sink (HG-51), e.g. the last 7 days by endpoint:
+
+```sql
+SELECT jsonPayload.route, jsonPayload.edition, jsonPayload.full,
+  COUNT(*) AS requests, ROUND(SUM(jsonPayload.dbbytes) / 1e6) AS mb
+FROM `hammergen_logs.run_googleapis_com_stdout`
+WHERE jsonPayload.msg = 'db reads' AND timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)
+GROUP BY 1, 2, 3 ORDER BY mb DESC
+```
