@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jmilosze/wfrp-hammergen-go/internal"
 	"github.com/jmilosze/wfrp-hammergen-go/internal/domain/auth"
 )
 
@@ -37,7 +36,7 @@ func setupTestRouter(js auth.JwtService, handler gin.HandlerFunc) *gin.Engine {
 	return router
 }
 
-func TestRequireJwtValidTokenAndTraceContext(t *testing.T) {
+func TestRequireJwtValidToken(t *testing.T) {
 	expectedClaims := &auth.Claims{
 		Id:             "user-123",
 		Admin:          true,
@@ -64,18 +63,11 @@ func TestRequireJwtValidTokenAndTraceContext(t *testing.T) {
 			t.Errorf("unexpected claims: %+v", claims)
 		}
 
-		// Check trace context propagated to c.Request.Context()
-		traceVal, ok := internal.TraceFromContext(c.Request.Context())
-		if !ok || traceVal != "test-trace-id/span;o=1" {
-			t.Errorf("expected trace context to be propagated, got %q (ok: %v)", traceVal, ok)
-		}
-
 		c.Status(http.StatusOK)
 	})
 
 	req := httptest.NewRequest("GET", "/test", nil)
 	req.Header.Set("Authorization", "Bearer valid-token")
-	req.Header.Set("X-Cloud-Trace-Context", "test-trace-id/span;o=1")
 	w := httptest.NewRecorder()
 
 	router.ServeHTTP(w, req)
@@ -100,16 +92,10 @@ func TestRequireJwtAnonymous(t *testing.T) {
 			t.Errorf("expected anonymous claims, got %+v", claims)
 		}
 
-		traceVal, ok := internal.TraceFromContext(c.Request.Context())
-		if !ok || traceVal != "anon-trace" {
-			t.Errorf("expected trace context %q, got %q", "anon-trace", traceVal)
-		}
-
 		c.Status(http.StatusOK)
 	})
 
 	req := httptest.NewRequest("GET", "/test", nil)
-	req.Header.Set("X-Cloud-Trace-Context", "anon-trace")
 	w := httptest.NewRecorder()
 
 	router.ServeHTTP(w, req)

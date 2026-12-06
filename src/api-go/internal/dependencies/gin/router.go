@@ -13,6 +13,7 @@ func NewRouter(requestTimeout time.Duration, maintenance bool) *gin.Engine {
 	router := gin.New()
 
 	router.Use(gin.Recovery())
+	router.Use(RequestLog())
 
 	corsConfig := cors.DefaultConfig()
 	corsConfig.AllowAllOrigins = true

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jmilosze/wfrp-hammergen-go/internal"
 	"github.com/jmilosze/wfrp-hammergen-go/internal/domain"
 	"github.com/jmilosze/wfrp-hammergen-go/internal/domain/auth"
 	"github.com/jmilosze/wfrp-hammergen-go/internal/domain/user"
@@ -53,9 +52,7 @@ func tokenHandler(us user.UserService, js auth.JwtService) func(*gin.Context) {
 
 func RequireJwt(js auth.JwtService) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		traceHeader := c.Request.Header.Get("X-Cloud-Trace-Context")
-		ctx := internal.ContextWithTrace(c.Request.Context(), traceHeader)
-		c.Request = c.Request.WithContext(ctx)
+		ctx := c.Request.Context()
 
 		authHeader := c.Request.Header.Get("Authorization")
 		if authHeader == "" {

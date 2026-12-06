@@ -253,7 +253,7 @@ func (s *WhDbService) Retrieve(ctx context.Context, t warhammer.WhType, userIds 
 
 	whList := make([]*warhammer.Wh, 0)
 
-	for cur.Next(context.Background()) {
+	for cur.Next(ctx) {
 		var doc whDocRead
 		err := cur.Decode(&doc)
 		if err != nil {

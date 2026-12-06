@@ -12,6 +12,7 @@ type contextKey int
 
 const (
 	traceContextKey contextKey = iota
+	dbReadsContextKey
 )
 
 func ContextWithTrace(ctx context.Context, traceHeader string) context.Context {

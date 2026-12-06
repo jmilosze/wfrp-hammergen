@@ -23,7 +23,7 @@ Hammergen is a Warhammer Fantasy Roleplay (WFRP) character generator and content
 - `internal/http`, `internal/dependencies/gin`: HTTP server and routes (gin). Content endpoints are `api/wh/<type>`; characters `api/wh/character`; generation data `api/wh/generation`.
 - `internal/services`: business logic (`wh.go` for all content and characters, `user.go`).
 - `internal/domain/warhammer`: domain types (one file per type), validation (`go-playground/validator` tags plus per-edition `ValidateEdition`), conversion of characters to full characters (`ToFull`).
-- `internal/dependencies/mongodb`: MongoDB access (driver v2). Other dependencies: JWT, Mailjet email, reCAPTCHA, and mock email/captcha for local work.
+- `internal/dependencies/mongodb`: MongoDB access (driver v2). Every reply is counted against the request that sent it, and the request log middleware (`internal/dependencies/gin/requestlog.go`) logs the bytes read per request (`docs/operations.md`, "Database reads"). Other dependencies: JWT, Mailjet email, reCAPTCHA, and mock email/captcha for local work.
 - Validation is deliberately light: basic per-field checks and a few cross-field rules; no cross-reference validation (e.g. ids are not checked to exist).
 
 ## Frontend (`src/frontend/src`)
