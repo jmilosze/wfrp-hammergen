@@ -9,12 +9,39 @@ Data · 2026-10-29
 
 The public 4e Gromril helms have confusing names: "Gromril Helm " (`652012db49960d0001346eb5`, trailing space) and "Gromril Helm  - v2" (`6520142249960d0001346eb7`), both Middenheim p. 71, are open helms by their description ("Gromil Open Helm"), while the Dwarf Player's Guide's closed helm (p. 93) is "Gromril Gromril Helm - v3" (`671811a949960d0001f45743`) next to its "Gromril Open Helm". Rename them so the name says which helm it is (e.g. the Dwarf Player's Guide one "Gromril Helm"), and decide whether the two Middenheim documents are duplicates to merge. HG-59 career trappings refer to the Dwarf Player's Guide helm by its id, so a rename doesn't affect them once migrated; before that, the HG-59 mapping (`GROMRIL_HELM` in `db/data/hg-59/supp_map.py`) uses the current name.
 
+### HG-73 Wrong level 4 names of two 4e careers
+Data · 2026-11-13
+
+Found while checking HG-59 against the books. Shaman (Winds of Magic p. 141) has level 4 "New level 4"; the book calls it Shaman Lord. Oracle (Lustria p. 197) has level 4 "Will the Old Ones"; the book calls it Speaker of Truth. Rename both levels in all environments.
+
+### HG-77 Karak Ranger Deadeye misses two skills
+Data · 2026-12-04
+
+Found while fixing the 4e group members. The public 4e career "Karak Ranger - v2" (`672b3e8049960d00011c7871`, Dwarf Player's Guide p. 70) has only Intuition and Lore - Engineering or Geology at level 3 (Deadeye); the book also gives Navigation and Track. Add them in all environments.
+
+### HG-78 Double space in "Savant - Local -  Altdorf"
+Data · 2026-12-04
+
+The 4e variant of the public talent `5cfbf5dbf85c764dd8a5e90a` is named "Savant - Local -  Altdorf" with two spaces (the 5e variant is fine). Rename it to "Savant - Local - Altdorf" in all environments.
+
 ### HG-30 Content list misses an edition switch during loading
 Frontend · 2026-10-15
 
 `useWhList.loadWhList` (`composables/whList.ts`) returns at once while a load is running, so switching edition while a list loads keeps the old edition's list. A failed load also leaves `apiError` set after a later successful load.
 
 ## Features
+
+### HG-80 4e species for 5e characters that allow 4e content
+Frontend + Backend + Data · 2026-12-04
+
+With Allow 4e content, let 5e characters use the 4e species: the 53 regional variants of the five 5e species (e.g. Human (Middenheim), Norse, Halfling clans, Dwarf holds, High Elf kingdoms, Eonir) and Gnome and Ogre. Analysis (2026-12-04):
+- Already works for regions: 5e characteristics, Movement and Fate/Fortune look species up by family (`rules5e.ts`, `fate5e.ts`), careers count a region as its species, and description and name generation cover every species.
+- API: `character.go` refuses any species but the five for a 5e character; accept the 4e species when `allow4e` is on.
+- Sheet: the 5e species box lists `SPECIES_5E` only; with Allow 4e content add a region box (as on the 4e sheet) and Gnome and Ogre.
+- Gnome and Ogre have no 5e rules (the 5e book's appendix on 4e material, p. 364, says nothing about species), so these are decisions: characteristics (today 0; 4e values exist, but 5e changed Halfling and Dwarf values), Movement (today 0; 4e: 3 and 6), Fate/Fortune (`getFateFortune5e` throws for them; 4e has Fate/Resilience/extra points, Gnome 2/0/2, Ogre 0/3/1, with no clean formula to 5e), and size (Small and Large are 4e-only talents whose modifiers the 5e sheet doesn't apply, so both would be Average with wrong Wounds).
+- Species data: `generationProps5e` has species skills, talents and fluent languages for the five species only; it drives the generator, guided creation, the sheet's Add species skills/talents buttons and the Species marks. The 4e document has all 60 species and regions, in 4e's shape (fluent languages inside the skill list, 4e species talents, 4e-only talents such as Small, Large, Suffused With Ulgu, Ancestral Grudge, Resistance - Poison (Ingested), Vice - Food). Each needs a 5e entry: converted one by one, or the 4e lists taken as they are plus fluent languages.
+- Generator and guided creation: the species list follows the same Allow 4e toggle (turning it off drops a 4e species: the generator falls back to Human, guided creation clears the species and later steps); the species roll stays on the 5e table, and species without a column of the career table choose their career, as in 4e guided creation.
+- Proposed order: the sheet and the API first (with the rule values decided), the generator and guided creation once the species data exists. Open: all species and regions, or Gnome and Ogre only.
 
 ### HG-1 Read-only public links for your own characters and content
 Feature · 2026-10-06
@@ -25,6 +52,11 @@ Let a user share a character or custom content (careers, items, …) with anyone
 Feature · 2026-10-10
 
 Check how 4e supplement careers, species and qualities map to 5e (5e rulebook appendix on compatibility) and whether some should get 5e versions. Today 5e characters can use them through "Allow 4e content". Rule for adding 5e versions: link (add a 5e variant to the 4e document) only when the match is clearly 1-to-1; otherwise create a new 5e-only document.
+
+### HG-75 5e variants for Temple of Spite content
+Feature · 2026-11-17
+
+The 8 Sep 2026 edition of Temple of Spite (`books/4ed/Warhammer_Fantasy_Roleplay_Temple_of_Spite.pdf`) is the 5e version of the book; the 19 Feb 2026 edition (`TOS_Book_260219.pdf`) stays the 4e reference. Hammergen's 48 public documents from it (source 42: 24 spells, 2 talents, 16 items, 4 traits, 2 qualities) are 4e variants from the February edition. Add 5e variants from the September edition (via `import_5e.py`, following HG-3's linking rule), and replace the existing 5e variants of the poisons, Barvalk, Hushalta, Black Lotus, Many Heads and Mark of Slaanesh, which are copies of the 4e text. The differences between the editions are listed in `docs/Temple_of_Spite_changelog_260219_to_260908.md`.
 
 ### HG-6 Career income skill in the editor
 Feature · 2026-09-30
@@ -51,21 +83,10 @@ Frontend + Backend + Data · 2026-10-16
 
 5e characters can only be Human, Dwarf, Halfling, High Elf or Wood Elf. The 5e rulebook has Gnome and Ogre only as Bestiary profiles (p. 323–324), and suggests building player characters from such species by giving them a career (p. 318). Allow both species for 5e characters (species values, species skills/talents/Fate/Fortune in `generationProps5e`, the generator). For now they may only take careers from the 5e rulebook, not 4e supplement careers. Open: which careers are allowed (e.g. tick Gnome/Ogre on the chosen 5e careers), and how to handle the Ogre's Size (Large) beyond the Wounds multiplier already modelled (e.g. weapons, armour, encumbrance, movement).
 
-### HG-59 Career trappings as data for 4e careers
-Data · 2026-10-25
+### HG-74 Migrate the old per-trade 4e trappings
+Data · 2026-11-16
 
-Career levels have trappings and money as data since HG-40 (format and trapping content rules in `docs/architecture.md`); the 64 public 5e careers were converted, and the 77 trappings made for them have 4e variants too. The 4e careers still have their trappings as text: the 4e variants of those 64 careers and the 113 4e-only careers (core and supplements), 177 public 4e careers in all. Convert them the same way, with no code changes expected: map each level's text to trappings with the 5e rules (generic trappings such as Magic Item for "Magical Item" of Master Alchemist, Master Druid, Grand Astromancer; quality versions with 4e qualities; explicit choice lists for generic weapons; book names kept as notes where the trapping's name doesn't say what it is), add the missing 4e trappings to the data, and fill the fields with a migration script (local, staging, production). The mapping scripts of the 5e conversion (`dump.py`, `parse.py`, `norm.py`, `final.py` with `alias.py`, `gen_docs.py`) are in `db/data/hg-40/` (gitignored, owner's machine only); how they were run and the decisions behind the mapping are in `docs/hg-40/README.md` in git history.
-
-Progress and decisions: `docs/hg-59/README.md` (2026-10-27: the mapping of the 64 core careers in `docs/hg-59/careers-4e.md` is reviewed, their missing trappings are added and their 4e variants have trappings as data in all environments; 2026-10-29: the 113 supplement careers go in eight review batches, batch 1 (25 variants of rulebook careers, with HG-63 and HG-64) is done in all environments; 2026-11-11: batches 2 and 3 (Dwarf and High Elf Player's Guides) too, 113 of 177 public 4e careers have trappings as data; 2026-11-12: batch 4 (Up in Arms) too, 128 of 177; batch 5 (Winds of Magic) too, 141 of 177; scripts in `db/data/hg-59/` and `db/scripts/fix_career_trappings_4e.py`).
-
-Open: how 5e characters in 4e-only careers ("Allow 4e content") use those careers' trappings, skills and talents, e.g. lookups by shared document, a "5e equivalent" link, 5e versions of popular 4e careers.
-
-Also decide what happens to the 20 public per-trade 4e trappings ("Trade Tools - …", "Workshop - …", "Library - Magic"): their 5e variants were removed in all environments on 2026-10-25 (HG-60; 5e characters got Trade Tools or Workshop with the trade as value), and 4e characters use them (674 entries in the local snapshot, 2026-10-25).
-
-### HG-43 Guided character creation for 4e
-Frontend · 2026-10-16
-
-Today a 4e character is either filled in by hand or generated in one go (`generation/4e/generator4e.ts`, species and career chosen in the form). Add a step-by-step creator that follows the 4e rulebook's character creation chapter: species, class and career, characteristics with Fate/Resilience and extra points, species and career skills and talents, trappings, details, ambitions. Each step offers rolling or choosing as the book does, including the bonus XP for keeping random results, and the player's choices within the rules (e.g. which skills get the Advances). The result is a normal character that opens in the editor. Reuse the generator's steps and data (`generationProps`) instead of a second copy of the rules, as 5e guided creation does (in production 2026-10-25): split the 4e-only generator steps into options, random choice and apply, add a 4e `creation4e.ts` (choices and build) and `guided4e.ts` (state, step checks, revalidation after going back) on the pattern of the 5e ones, and reuse `components/wizard/WizardFrame.vue` (steps, back, help and preview slots) and `composables/leaveWarning.ts`. 4e rolls give bonus XP instead of Fate and Fortune.
+The 20 public per-trade 4e trappings ("Trade Tools - …", "Workshop - …", "Library - Magic") are replaced by the generic Trade Tools, Workshop and Holding with the trade as note (HG-40, HG-59; their 5e variants were removed on 2026-10-25, HG-60). No public career refers to them any more, but 459 characters of 214 users still have them (675 entries in the local snapshot, 2026-11-16). Migrate those character entries to the generic trapping with the trade as value (keeping number, place and any existing note), then delete the 20 documents. Writes to users' characters: plan it first, back up production.
 
 ### HG-52 Rune Axe for the 5e Daemon Slayer
 Data · 2026-10-19

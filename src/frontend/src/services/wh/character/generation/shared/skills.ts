@@ -1,7 +1,7 @@
-// Career skills shared by both editions: concrete picks for group skills in a career.
+// Career skills shared by both editions: concrete picks for group skills in a career, at random or in guided creation.
 import { PerGenerationLevel } from "@/services/wh/content/career.ts";
 import { SelectRandomFn } from "@/utils/random.ts";
-import { EntityGroupMap, GroupPicker } from "./groups.ts";
+import { availableMembers, EntityGroupMap, GroupPicker } from "./groups.ts";
 
 function chooseSkillsForLevel(careerSkills: string[], groupPicker: GroupPicker, allSelectedSkills: string[]): string[] {
   const levelSkills = new Set<string>();
@@ -42,4 +42,56 @@ export function chooseConcreteCareerSkills(
     chooseSkillsForLevel(careerSkillsByLevel[2], groupPicker, allSelectedSkills),
     chooseSkillsForLevel(careerSkillsByLevel[3], groupPicker, allSelectedSkills),
   ];
+}
+
+// The level 1 career skills of guided creation and the skill groups.
+export interface CareerSkillsContext {
+  level1Skills: string[];
+  skillGroupMap: EntityGroupMap;
+}
+
+// The level 1 career skills with their groups settled (specialisations: the pick of each group skill); a group without
+// a specialisation yet is left out.
+export function concreteCareerSkills(specialisations: Record<string, string>, context: CareerSkillsContext): string[] {
+  return [
+    ...new Set(
+      context.level1Skills
+        .map((id) => (id in context.skillGroupMap ? (specialisations[id] ?? "") : id))
+        .filter((id) => id !== ""),
+    ),
+  ];
+}
+
+// The specialisations a career group skill can take: not a skill the career lists itself, nor one another group took
+// (as the generator settles them).
+export function careerGroupMembers(
+  specialisations: Record<string, string>,
+  context: CareerSkillsContext,
+  group: string,
+): string[] {
+  const listed = context.level1Skills.filter((id) => !(id in context.skillGroupMap));
+  const taken = Object.entries(specialisations)
+    .filter(([other]) => other !== group)
+    .map(([, pick]) => pick);
+  return availableMembers(context.skillGroupMap, group, [...listed, ...taken]);
+}
+
+// The specialisations that still fit: each of a level 1 career group skill, and open to it.
+export function fitSpecialisations(
+  specialisations: Record<string, string>,
+  context: CareerSkillsContext,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(specialisations).filter(
+      ([group, pick]) =>
+        context.level1Skills.includes(group) &&
+        group in context.skillGroupMap &&
+        careerGroupMembers(specialisations, context, group).includes(pick),
+    ),
+  );
+}
+
+// Whether every level 1 career group skill has a specialisation.
+export function specialisationsSettled(specialisations: Record<string, string>, context: CareerSkillsContext): boolean {
+  return context.level1Skills.every((id) => !(id in context.skillGroupMap) || id in specialisations);
 }

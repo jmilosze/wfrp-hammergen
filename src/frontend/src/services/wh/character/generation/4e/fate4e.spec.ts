@@ -1,12 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { Character } from "@/services/wh/character/character.ts";
-import { generateFateAndResilience, populateFateAndResilience } from "./fate4e.ts";
+import { fateResilience4e, populateFateAndResilience, randomExtraFate4e } from "./fate4e.ts";
 
 describe("fate4e", () => {
-  test("generateFateAndResilience allocates extra points using dice rolls", () => {
-    expect(generateFateAndResilience(SpeciesWithRegion.HumanReikland, () => 1)).toEqual([2 + 3, 1]);
-    expect(generateFateAndResilience(SpeciesWithRegion.HumanReikland, () => 2)).toEqual([2, 1 + 3]);
+  test("the Extra Points go to Fate or Resilience", () => {
+    expect(fateResilience4e(SpeciesWithRegion.HumanReikland, 1)).toEqual({ fate: 2 + 1, resilience: 1 + 2 });
+    expect(fateResilience4e(SpeciesWithRegion.DwarfDefault, 0)).toEqual({ fate: 0, resilience: 2 + 2 });
+  });
+
+  test("randomExtraFate4e puts each Extra Point on Fate or Resilience by a roll", () => {
+    expect(randomExtraFate4e(SpeciesWithRegion.HumanReikland, () => 1)).toBe(3);
+    expect(randomExtraFate4e(SpeciesWithRegion.HumanReikland, () => 2)).toBe(0);
   });
 
   test("populateFateAndResilience generates and updates fate and resilience", () => {

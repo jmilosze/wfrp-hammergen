@@ -8,7 +8,7 @@ type GenProps struct {
 	SpeciesSkills  map[CharacterSpecies][]string `json:"speciesSkills"`
 	// SpeciesLanguages are the fluent languages of each species (5e: +30 each).
 	SpeciesLanguages map[CharacterSpecies][]string `json:"speciesLanguages,omitempty"`
-	// CareerTable is the d100 Random Class and Career Table of each species (5e); an entry's id is a career.
+	// CareerTable is the d100 Random Class and Career Table of each species; an entry's id is a career.
 	CareerTable map[CharacterSpecies][]*GenTableEntry `json:"careerTable,omitempty"`
 }
 

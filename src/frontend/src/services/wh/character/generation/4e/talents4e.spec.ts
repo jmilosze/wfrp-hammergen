@@ -1,13 +1,14 @@
 import { copyCareerLevel, Career, zeroCareerLevel } from "@/services/wh/content/career.ts";
 import { describe, expect, test } from "vitest";
-import { CareerTalentsContext, generateCareerTalents4e } from "./talents4e.ts";
+import { advanceCareerTalents4e, randomCareerTalent4e } from "./talents4e.ts";
 import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { CharacterModifiers } from "@/services/wh/core/characterModifiers.ts";
-import { AttributeName } from "@/services/wh/core/attributes.ts";
+import { AttributeName, zeroAttributes } from "@/services/wh/core/attributes.ts";
+import { calculateMaxTalentRanks } from "@/services/wh/character/generation/shared/talents.ts";
 import { getSelectRandomTest } from "@/testing.ts";
 
-describe("generateCareerTalents4e generates expected talents and advances", () => {
+describe("4e career talents and characteristic advances", () => {
   const group0 = new Talent({ id: "g0", isGroup: true });
   const group1 = new Talent({ id: "g1", isGroup: true });
   const group2 = new Talent({ id: "g2", isGroup: true });
@@ -103,105 +104,41 @@ describe("generateCareerTalents4e generates expected talents and advances", () =
 
   const baseAtts = { WS: 10, BS: 10, S: 10, T: 10, I: 0, Ag: 10, Dex: 10, Int: 10, WP: 10, Fel: 10 };
 
-  test("for level 1 character with starting talents", () => {
-    const startingTalents = {
-      i0: 1,
-      i1: 1,
-      r1: 1,
-    };
+  const talentGroupMap = resolveEntityGroups(listOfWhTalents);
+  const level1Talents = ["g0", "i3"];
 
-    const [talents, advances, cost] = generateCareerTalents4e(
-      {
-        startingTalents,
-        career,
-        baseAtts,
-        talents: listOfWhTalents,
-        talentGroupMap: resolveEntityGroups(listOfWhTalents),
-        level: 1,
-      },
-      getSelectRandomTest(0),
+  test("the level 1 career talent is one below its maximum rank, a group meaning any member", () => {
+    const startingTalents = { i0: 1, i1: 1, r1: 1 };
+    const maxRanks = calculateMaxTalentRanks(startingTalents, listOfWhTalents, baseAtts, zeroAttributes());
+    expect(randomCareerTalent4e(level1Talents, talentGroupMap, startingTalents, maxRanks, getSelectRandomTest(0))).toBe(
+      "g0m0",
     );
-
-    expect(talents).toEqual({
-      i0: 1,
-      i1: 1,
-      r1: 1,
-      g0m0: 1,
-    });
-
-    expect(advances).toEqual({
-      Ag: 0,
-      BS: 0,
-      Dex: 0,
-      Fel: 0,
-      I: 0,
-      Int: 0,
-      S: 5,
-      T: 0,
-      WP: 0,
-      WS: 0,
-    });
-
-    expect(cost).toEqual(0);
-  });
-
-  test("for level 1 character without starting talents", () => {
-    const individual = new Talent({
-      id: "i1",
-      modifiers: new CharacterModifiers({}),
-      maxRank: 1,
-      attribute: AttributeName.WS,
-    });
-
-    const singleTalentCareer = new Career({
-      level1: {
-        ...copyCareerLevel(zeroCareerLevel),
-        talents: new Set(["i1"]),
-        attributes: [AttributeName.WS],
-      },
-    });
-
-    const [talents, advances, cost] = generateCareerTalents4e(
-      {
-        startingTalents: {},
-        career: singleTalentCareer,
-        baseAtts,
-        talents: [individual],
-        talentGroupMap: resolveEntityGroups([individual]),
-        level: 1,
-      },
-      getSelectRandomTest(0),
-    );
-
-    expect(talents).toEqual({ i1: 1 });
-    expect(cost).toEqual(0);
-    expect(advances.WS).toEqual(5);
+    // i3 has rank 1 already, its maximum: there is none left to take.
+    expect(randomCareerTalent4e(["i3"], talentGroupMap, { i3: 1 }, { i3: 1 }, getSelectRandomTest(0))).toBeNull();
   });
 
   test("progresses through career tiers up to Level 4 with prerequisites and XP costs", () => {
-    const talentGroupMap = resolveEntityGroups(listOfWhTalents);
+    const startingAdvances = { ...zeroAttributes(), S: 5 };
+    const advance = (level: 1 | 2 | 3 | 4) =>
+      advanceCareerTalents4e(
+        {
+          startingTalents: { g0m0: 1 },
+          startingAdvances,
+          career,
+          baseAtts,
+          talents: listOfWhTalents,
+          talentGroupMap,
+          level,
+        },
+        getSelectRandomTest(0),
+      );
 
-    const contextLvl1: CareerTalentsContext = {
-      startingTalents: {},
-      career,
-      baseAtts,
-      talents: listOfWhTalents,
-      talentGroupMap,
-      level: 1,
-    };
-    const [talents1, , cost1] = generateCareerTalents4e(contextLvl1, getSelectRandomTest(0));
+    const [talents1, advances1, cost1] = advance(1);
     expect(cost1).toBe(0);
-    expect(talents1.g0m0).toBe(1);
+    expect(talents1).toEqual({ g0m0: 1 });
+    expect(advances1).toEqual(startingAdvances);
 
-    const contextLvl2: CareerTalentsContext = {
-      startingTalents: {},
-      career,
-      baseAtts,
-      talents: listOfWhTalents,
-      talentGroupMap,
-      level: 2,
-    };
-    const [talents2, advances2, cost2] = generateCareerTalents4e(contextLvl2, getSelectRandomTest(0));
+    const [talents2, advances2, cost2] = advance(2);
     expect(cost2).toBeGreaterThan(cost1);
     // Level 1 attributes must have reached at least 5 advances
     expect(advances2.S).toBeGreaterThanOrEqual(5);
@@ -210,15 +147,7 @@ describe("generateCareerTalents4e generates expected talents and advances", () =
     // Level 2 talents acquired
     expect(talents2.g0m1).toBeDefined();
 
-    const contextLvl3: CareerTalentsContext = {
-      startingTalents: {},
-      career,
-      baseAtts,
-      talents: listOfWhTalents,
-      talentGroupMap,
-      level: 3,
-    };
-    const [, advances3, cost3] = generateCareerTalents4e(contextLvl3, getSelectRandomTest(0));
+    const [, advances3, cost3] = advance(3);
     expect(cost3).toBeGreaterThan(cost2);
     // Prior attributes (Level 1 + 2) must have reached at least 10 advances
     expect(advances3.S).toBeGreaterThanOrEqual(10);
@@ -226,15 +155,7 @@ describe("generateCareerTalents4e generates expected talents and advances", () =
     expect(advances3.Dex).toBeGreaterThanOrEqual(10);
     expect(advances3.I).toBeGreaterThanOrEqual(10);
 
-    const contextLvl4: CareerTalentsContext = {
-      startingTalents: {},
-      career,
-      baseAtts,
-      talents: listOfWhTalents,
-      talentGroupMap,
-      level: 4,
-    };
-    const [, advances4, cost4] = generateCareerTalents4e(contextLvl4, getSelectRandomTest(0));
+    const [, advances4, cost4] = advance(4);
     expect(cost4).toBeGreaterThan(cost3);
     // Prior attributes (Level 1, 2, 3) must have reached at least 15 advances
     expect(advances4.S).toBeGreaterThanOrEqual(15);

@@ -12,7 +12,8 @@ defineProps<{ plain?: boolean } & /* @vue-ignore */ InputHTMLAttributes>();
 </script>
 
 <template>
-  <span class="relative inline-flex shrink-0">
+  <!-- size-fit: in a column flexbox (e.g. a SheetCell) the wrapper would stretch and the tick, centred in it, leave the box. -->
+  <span class="relative inline-flex shrink-0 size-fit">
     <input
       v-bind="$attrs"
       type="checkbox"

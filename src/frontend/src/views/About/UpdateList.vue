@@ -13,6 +13,27 @@ const showAll = ref(false);
   <PageHeader title="Updates" />
   <section>
     <h2 class="mt-6 mb-2 text-2xl font-semibold">2026</h2>
+    <UpdateEntry date="4 Dec 2026" title="4th Edition careers for 5th Edition characters">
+      <p>
+        The 5th Edition generator and guided creation can now offer Hammergen's 4th Edition careers that have no 5th
+        Edition version, such as the Seafarer careers of Sea of Claws. Tick Allow 4e content next to the career choice:
+        4e careers are marked (4e), follow the 5e rules and bring their 4e skills, talents and trappings, and the new
+        character allows 4e content (once saved, that can't be turned off). Rolling for a career in guided creation
+        stays on the 5e table.
+      </p>
+    </UpdateEntry>
+    <UpdateEntry date="1 Dec 2026" title="4th Edition career trappings and guided creation">
+      <p>
+        4th Edition careers, from the core rulebook and the supplements, now list their trappings and money one by one,
+        as 5th Edition careers do: each trapping links to its page, and choices are spelled out as options. Generated 4e
+        characters get the trappings and money of every career level up to the one you chose.
+      </p>
+      <p>
+        4th Edition characters can now be created step by step too, following the rulebook's character creation chapter.
+        Keeping your rolls for species, career and characteristics earns the bonus XP, which is added to your unspent XP
+        for you to spend in the editor. Open a new 4e character and choose Guided in the Quick start strip.
+      </p>
+    </UpdateEntry>
     <UpdateEntry date="31 Oct 2026" title="Containers lighten your load">
       <p>
         Pouches, sling bags, backpacks and other containers now count towards Encumbrance as the rulebooks say: carried

@@ -1,20 +1,27 @@
-// 4e skills: species skills (3 × +3, 3 × +5) and career skill advances by level.
+// 4e skills: species skills (3 × +3, 3 × +5) and career skill advances by level, at random and in guided creation.
 import { selectRandom, SelectRandomFn } from "@/utils/random.ts";
 import { EntityGroupMap, GroupPicker, resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
-import { Career, GenerationLevel, getCareerSkillsByLevel } from "@/services/wh/content/career.ts";
+import { GenerationLevel, PerGenerationLevel } from "@/services/wh/content/career.ts";
 import { skillCost4e } from "./experience4e.ts";
-import { chooseConcreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
 import { Character } from "@/services/wh/character/character.ts";
 import { Skill } from "@/services/wh/content/skill.ts";
 import { GenerationProps } from "@/services/wh/character/generation/shared/generationProps.ts";
 import { fillUpIdNumberRecord } from "@/utils/idNumber.ts";
+import { isEqualEntity } from "@/utils/equal.ts";
+import {
+  CareerSkillsContext,
+  concreteCareerSkills,
+  fitSpecialisations,
+  specialisationsSettled,
+} from "@/services/wh/character/generation/shared/skills.ts";
 
-const SPECIES_ADVANCE_PACKAGES = [
+// Species skills (p. 35): 3 skills at 3 Advances and 3 at 5.
+export const SPECIES_SKILL_PACKAGES_4E = [
   { count: 3, advances: 3 },
   { count: 3, advances: 5 },
 ] as const;
 
-const SPECIES_SKILL_COUNT = SPECIES_ADVANCE_PACKAGES.reduce((sum, pkg) => sum + pkg.count, 0);
+const SPECIES_SKILL_COUNT = SPECIES_SKILL_PACKAGES_4E.reduce((sum, pkg) => sum + pkg.count, 0);
 
 /**
  * Turns a picked species skill into a concrete skill that the character does not have yet, or null if there is none.
@@ -52,7 +59,7 @@ export function generateSpeciesSkills4e(
   const namedSkills = candidatePool.filter((skill) => !groupPicker.isGroup(skill));
   const generatedSkills: Record<string, number> = {};
 
-  for (const pkg of SPECIES_ADVANCE_PACKAGES) {
+  for (const pkg of SPECIES_SKILL_PACKAGES_4E) {
     for (let i = 0; i < pkg.count; ++i) {
       let concreteSkill: string | null = null;
       while (concreteSkill === null) {
@@ -72,9 +79,10 @@ export function generateSpeciesSkills4e(
   return generatedSkills;
 }
 
-const STARTING_CAREER_ADVANCES = 40;
+// Career skills (p. 35): 40 Advances over the level 1 career skills, at most 10 per skill.
+export const CREATION_CAREER_SKILL_ADVANCES_4E = 40;
 
-const STARTING_CAREER_MAX_ADVANCES_PER_SKILL = 10;
+export const CREATION_MAX_SKILL_ADVANCES_4E = 10;
 
 const REQUIRED_PREREQUISITE_SKILLS = 8;
 
@@ -88,11 +96,12 @@ const LEVEL_ADVANCE_BUDGETS: Record<(typeof HIGHER_LEVELS)[number], number> = {
   4: 10,
 };
 
-export interface CareerSkillsContext {
-  career: Career;
-  skillGroupMap: EntityGroupMap;
-  level: GenerationLevel;
+// What the higher career levels build on: the level 1 character's skills and the career's skills by level, groups
+// settled.
+export interface AdvanceSkillsContext4e {
   startingSkills: Record<string, number>;
+  careerSkillsByLevel: PerGenerationLevel<string[]>;
+  level: GenerationLevel;
 }
 
 /**
@@ -106,33 +115,26 @@ export function purchaseSingleAdvance(skills: Record<string, number>, skillId: s
   return cost;
 }
 
-/**
- * Distributes starting advances among Level 1 career skills (no more than 10 advances in any single skill).
- * Initial creation advances cost 0 XP.
- */
-function allocateStartingCareerAdvances(
-  skills: Record<string, number>,
+// randomCareerSkillAdvances4e spreads the 40 creation Advances over the level 1 career skills at random (number of
+// Advances per skill).
+export function randomCareerSkillAdvances4e(
   level1Skills: string[],
-  selectRandomFn: SelectRandomFn,
-): void {
+  selectRandomFn: SelectRandomFn = selectRandom,
+): Record<string, number> {
   let availableSkills = [...new Set(level1Skills)];
-  const advanceCounts: Record<string, number> = {};
+  const advances: Record<string, number> = {};
 
-  for (let adv = 0; adv < STARTING_CAREER_ADVANCES; ++adv) {
+  for (let adv = 0; adv < CREATION_CAREER_SKILL_ADVANCES_4E; ++adv) {
     if (availableSkills.length === 0) {
       break;
     }
-
     const skill = selectRandomFn(availableSkills);
-    purchaseSingleAdvance(skills, skill);
-
-    const count = (advanceCounts[skill] ?? 0) + 1;
-    advanceCounts[skill] = count;
-
-    if (count === STARTING_CAREER_MAX_ADVANCES_PER_SKILL) {
+    advances[skill] = (advances[skill] ?? 0) + 1;
+    if (advances[skill] === CREATION_MAX_SKILL_ADVANCES_4E) {
       availableSkills = availableSkills.filter((s) => s !== skill);
     }
   }
+  return advances;
 }
 
 /**
@@ -192,56 +194,109 @@ function allocateLevelAdvances(
   return xpSpent;
 }
 
-/**
- * Generates career skills and advances across career levels (Levels 1 to 4).
- * Builds on top of existing starting skills (e.g. species skills).
- */
-export function generateCareerSkills4e(
-  context: CareerSkillsContext,
+// advanceCareerSkills4e buys the career skill Advances of levels 2 to the context's level on top of the level 1
+// character's skills, and gives the skills and the XP spent.
+export function advanceCareerSkills4e(
+  context: AdvanceSkillsContext4e,
   selectRandomFn: SelectRandomFn = selectRandom,
 ): [Record<string, number>, number] {
   const skills: Record<string, number> = { ...context.startingSkills };
-
-  // Career skill lists may contain group placeholders like 'Melee (Any)' or 'Trade (Any)'.
-  // Pick concrete specializations (e.g. 'Melee (Basic)') for each career level (1 to 4).
-  const careerSkillsByLevel = chooseConcreteCareerSkills(
-    getCareerSkillsByLevel(context.career),
-    context.skillGroupMap,
-    selectRandomFn,
-  );
-
-  // --- Step 1: Allocate Starting Career Advances (Creation / Level 1) ---
-  // In WFRP 4e, a starting character receives 40 advances to distribute among their
-  // Level 1 career skills. No single skill may receive more than 10 advances at creation.
-  // These initial advances cost 0 XP.
-  allocateStartingCareerAdvances(skills, careerSkillsByLevel[0], selectRandomFn);
-
   let totalXpSpent = 0;
-  let accumulatedCareerSkills = [...careerSkillsByLevel[0]];
+  let accumulatedCareerSkills = [...context.careerSkillsByLevel[0]];
 
-  // --- Step 2: Progress Through Higher Career Levels (Levels 2 to 4) ---
-  // Characters created at or advanced to higher levels must satisfy level qualification
-  // prerequisites and spend XP to purchase advances in each level.
   for (const level of HIGHER_LEVELS.filter((l) => l <= context.level)) {
-    // 2a. Satisfy Level Prerequisites:
-    // To qualify for an advanced career level, WFRP 4e requires having at least 8 career skills
-    // from previous levels with at least (level - 1) * 5 advances (e.g. 5 advances for Level 2,
-    // 10 for Level 3, 15 for Level 4). Any skills below this threshold are backfilled, spending XP.
+    // To enter a level, 8 career skills of the levels below need (level - 1) * 5 Advances.
     const prerequisiteThreshold = (level - 1) * ADVANCES_PER_LEVEL;
     totalXpSpent += satisfyLevelPrerequisites(skills, accumulatedCareerSkills, prerequisiteThreshold, selectRandomFn);
 
-    // 2b. Unlock New Level Skills:
-    // The skills of this new level are now unlocked and added to the pool of career skills.
-    const newLevelSkills = careerSkillsByLevel[level - 1];
+    // The level's Advance budget (30, 20, 10) goes to its new skills.
+    const newLevelSkills = context.careerSkillsByLevel[level - 1];
     accumulatedCareerSkills = accumulatedCareerSkills.concat(newLevelSkills);
-
-    // 2c. Allocate Level Advance Budget:
-    // Distribute advances from the level's budget (Level 2: 30, Level 3: 20, Level 4: 10)
-    // randomly among the newly unlocked skills of this level, spending XP.
     totalXpSpent += allocateLevelAdvances(skills, newLevelSkills, LEVEL_ADVANCE_BUDGETS[level], selectRandomFn);
   }
 
   return [skills, totalXpSpent];
+}
+
+// The skills step of guided creation.
+export interface GuidedSkills4e {
+  // The species skills taken, by entry of the species' list: the skill (the entry itself, or for a group the
+  // specialisation picked, "" until one is) and its Advances.
+  species: Record<string, { skill: string; advances: 3 | 5 }>;
+  // The level 1 career group skills (e.g. Lore (Any)) with the specialisation picked.
+  specialisations: Record<string, string>;
+  // The 40 career skill Advances: number of Advances per level 1 career skill.
+  advances: Record<string, number>;
+}
+
+export function newGuidedSkills4e(): GuidedSkills4e {
+  return { species: {}, specialisations: {}, advances: {} };
+}
+
+// What the skills step works with: the species' skill list, the career's level 1 skills and the skill groups.
+export interface SkillsContext4e extends CareerSkillsContext {
+  speciesSkills: string[];
+}
+
+// How many species skills take each number of Advances: 3 of each, fewer when the species' list is shorter.
+export function speciesSkillTargets4e(context: SkillsContext4e): Record<3 | 5, number> {
+  const fives = Math.min(3, context.speciesSkills.length);
+  return { 5: fives, 3: Math.min(3, context.speciesSkills.length - fives) };
+}
+
+// The species skills with their Advances; an unpicked specialisation is left out.
+export function guidedSpeciesSkills4e(g: GuidedSkills4e): Record<string, number> {
+  return Object.fromEntries(
+    Object.values(g.species)
+      .filter((x) => x.skill !== "")
+      .map((x) => [x.skill, x.advances]),
+  );
+}
+
+function speciesPickFits(entry: string, skill: string, context: SkillsContext4e): boolean {
+  if (!context.speciesSkills.includes(entry)) {
+    return false;
+  }
+  return entry in context.skillGroupMap
+    ? skill === "" || context.skillGroupMap[entry].includes(skill)
+    : skill === entry;
+}
+
+// fitGuidedSkills4e keeps the picks that still fit the species and the career: species picks from the species' list,
+// specialisations of the career's group skills, and Advances on its skills, at most 10 each.
+export function fitGuidedSkills4e(g: GuidedSkills4e, context: SkillsContext4e): GuidedSkills4e {
+  const species = Object.fromEntries(
+    Object.entries(g.species).filter(([entry, pick]) => speciesPickFits(entry, pick.skill, context)),
+  );
+  const specialisations = fitSpecialisations(g.specialisations, context);
+  const careerSkills = concreteCareerSkills(specialisations, context);
+  const advances: Record<string, number> = {};
+  for (const [skill, count] of Object.entries(g.advances)) {
+    const kept = Math.min(count, CREATION_MAX_SKILL_ADVANCES_4E);
+    if (careerSkills.includes(skill) && kept > 0) {
+      advances[skill] = kept;
+    }
+  }
+  return { species, specialisations, advances };
+}
+
+// guidedSkillsValid4e tells whether the step is settled: 3 species skills at 5 Advances and 3 at 3, all different,
+// every career group skill specialised, and the 40 career Advances spent (fewer when the career has too few skills).
+export function guidedSkillsValid4e(g: GuidedSkills4e, context: SkillsContext4e): boolean {
+  const picks = Object.values(g.species);
+  const targets = speciesSkillTargets4e(context);
+  const skills = picks.map((x) => x.skill);
+  const room = concreteCareerSkills(g.specialisations, context).length * CREATION_MAX_SKILL_ADVANCES_4E;
+  const advances = Object.values(g.advances).reduce((sum, x) => sum + x, 0);
+  return (
+    isEqualEntity(fitGuidedSkills4e(g, context), g) &&
+    picks.filter((x) => x.advances === 5).length === targets[5] &&
+    picks.filter((x) => x.advances === 3).length === targets[3] &&
+    skills.every((x) => x !== "") &&
+    new Set(skills).size === skills.length &&
+    specialisationsSettled(g.specialisations, context) &&
+    advances === Math.min(CREATION_CAREER_SKILL_ADVANCES_4E, room)
+  );
 }
 
 export function populateSpeciesSkills4e(

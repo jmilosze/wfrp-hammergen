@@ -1,10 +1,15 @@
-import { NEW_ID } from "@/services/wh/core/entity.ts";
-// 4e character generator: species and career are chosen; level 1 creation follows the 4e rulebook, higher
-// levels buy the advances needed to move up each career level.
+// 4e character generator: species and career are chosen; level 1 creation follows the 4e rulebook with every choice
+// made at random (no bonus XP but the characteristics', as species and career are chosen), and higher levels buy the
+// advances needed to move up each career level.
 import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
-import { Career, GenerationLevel } from "@/services/wh/content/career.ts";
+import {
+  Career,
+  GenerationLevel,
+  getCareerAttributesByLevel,
+  getCareerSkillsByLevel,
+  getCareerTalentsByLevel,
+} from "@/services/wh/content/career.ts";
 import { rollDice, RollDiceFn, selectRandom, SelectRandomFn } from "@/utils/random.ts";
-import { generateFateAndResilience } from "./fate4e.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { Skill } from "@/services/wh/content/skill.ts";
 import { Character } from "@/services/wh/character/character.ts";
@@ -17,17 +22,20 @@ import {
   generateClassItems,
 } from "@/services/wh/character/generation/shared/trappings.ts";
 import { Item } from "@/services/wh/content/item.ts";
-import { mergeEntries } from "@/utils/idNumberValue.ts";
 import { generateStatusAndStanding } from "@/services/wh/character/generation/shared/status.ts";
-import { generateSpeciesTalents } from "@/services/wh/character/generation/shared/talents.ts";
+import { calculateMaxTalentRanks, generateSpeciesTalents } from "@/services/wh/character/generation/shared/talents.ts";
 import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
-import { generateCareerSkills4e, generateSpeciesSkills4e } from "./skills4e.ts";
-import { generateCareerTalents4e } from "./talents4e.ts";
+import { chooseConcreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
+import { advanceCareerSkills4e, generateSpeciesSkills4e, randomCareerSkillAdvances4e } from "./skills4e.ts";
+import { advanceCareerTalents4e, randomCareerTalent4e } from "./talents4e.ts";
+import { randomCreationAdvances4e } from "./characteristics4e.ts";
 import { sumAttributes } from "@/services/wh/core/attributes.ts";
 import { getSpeciesAttributes4e } from "@/services/wh/character/rules/rules4e.ts";
 import { GenerationProps } from "@/services/wh/character/generation/shared/generationProps.ts";
-import { defaultSource } from "@/services/wh/core/source.ts";
 import { generateCoins4e } from "./wealth4e.ts";
+import { randomExtraFate4e } from "./fate4e.ts";
+import { CHARACTERISTICS_BONUS_XP_4E } from "./experience4e.ts";
+import { buildCharacter4e } from "./creation4e.ts";
 
 export interface CharacterGeneration4eContext {
   species: SpeciesWithRegion;
@@ -50,88 +58,95 @@ export function generateCharacter4e(
 ): Character {
   const rollDiceFn = randomFns.rollDiceFn ?? rollDice;
   const selectRandomFn = randomFns.selectRandomFn ?? selectRandom;
+  const { species, career, level } = context;
 
-  const character = new Character({
-    id: NEW_ID,
-    edition: "4e",
-    source: defaultSource(),
-  });
-
-  const exp = 50; // From random characteristics
-
-  const classItems = generateClassItems(context.career, context.generationProps, rollDiceFn, selectRandomFn);
-  const careerItems = generateCareerItems(context.career, context.level, context.items, rollDiceFn, selectRandomFn);
-
-  character.name = generateName(context.species);
-  character.species = context.species;
-  character.career = { id: context.career.id, number: context.level };
-  for (let i = 1; i < context.level; ++i) {
-    character.careerPath.push({ id: context.career.id, number: i });
-  }
-  character.description = generateDescription(context.species);
-  character.notes = "";
-  [character.fate, character.resilience] = generateFateAndResilience(context.species, rollDiceFn);
-  character.fortune = character.fate;
-  character.resolve = character.resilience;
-
-  const { status, standing } = generateStatusAndStanding(context.career, context.level);
-  character.status = status;
-  character.standing = standing;
-  const startingCoins = generateCoins4e(character.status, character.standing, rollDiceFn);
-  const careerCoins = generateCareerCoins(context.career, context.level, rollDiceFn);
-  [character.brass, character.silver, character.gold] = startingCoins.map((x, i) => x + careerCoins[i]);
-
-  character.attributeRolls = generateRolls(rollDiceFn);
-  character.carriedItems = mergeEntries([...classItems, ...careerItems.carried]);
-  character.storedItems = careerItems.stored;
-
+  // The career's group skills are settled once for all levels, so higher levels keep level 1's specialisations.
   const skillGroupMap = resolveEntityGroups(context.skills);
+  const careerSkillsByLevel = chooseConcreteCareerSkills(getCareerSkillsByLevel(career), skillGroupMap, selectRandomFn);
 
-  const speciesSkills = generateSpeciesSkills4e(
-    context.generationProps.speciesSkills[context.species],
-    skillGroupMap,
-    selectRandomFn,
-  );
-
-  const [skills, skillExpSpent] = generateCareerSkills4e(
-    {
-      startingSkills: speciesSkills,
-      career: context.career,
-      skillGroupMap,
-      level: context.level,
-    },
-    selectRandomFn,
-  );
-  character.skills = skills;
-
-  const baseAttributes = sumAttributes(getSpeciesAttributes4e(context.species), character.attributeRolls);
+  const attributeRolls = generateRolls(rollDiceFn);
+  const attributeAdvances = randomCreationAdvances4e(getCareerAttributesByLevel(career)[0], selectRandomFn);
+  const baseAttributes = sumAttributes(getSpeciesAttributes4e(species), attributeRolls);
 
   const talentGroupMap = resolveEntityGroups(context.talents);
-
   const speciesTalents = generateSpeciesTalents(
-    context.generationProps.speciesTalents[context.species],
+    context.generationProps.speciesTalents[species],
     talentGroupMap,
     context.generationProps.randomTalents,
     selectRandomFn,
     rollDiceFn,
   );
+  const maxRanks = calculateMaxTalentRanks(speciesTalents, context.talents, baseAttributes, attributeAdvances);
+  const careerTalent = randomCareerTalent4e(
+    getCareerTalentsByLevel(career)[0],
+    talentGroupMap,
+    speciesTalents,
+    maxRanks,
+    selectRandomFn,
+  );
 
-  const [talents, attributeAdvances, talentAndAttExpSpent] = generateCareerTalents4e(
+  // A character of level N starts with the trappings and money of career levels 1 to N, and the wealth of its status.
+  const { status, standing } = generateStatusAndStanding(career, level);
+  const startingCoins = generateCoins4e(status, standing, rollDiceFn);
+  const careerCoins = generateCareerCoins(career, level, rollDiceFn);
+
+  const character = buildCharacter4e({
+    species: species,
+    career: career,
+    name: generateName(species),
+    description: generateDescription(species),
+    notes: "",
+    attributeRolls: attributeRolls,
+    attributeAdvances: attributeAdvances,
+    extraFate: randomExtraFate4e(species, rollDiceFn),
+    speciesSkills: generateSpeciesSkills4e(
+      context.generationProps.speciesSkills[species],
+      skillGroupMap,
+      selectRandomFn,
+    ),
+    careerSkillAdvances: randomCareerSkillAdvances4e(careerSkillsByLevel[0], selectRandomFn),
+    speciesTalents: Object.keys(speciesTalents),
+    careerTalent: careerTalent,
+    classTrappings: generateClassItems(career, context.generationProps, rollDiceFn, selectRandomFn),
+    careerTrappings: generateCareerItems(career, level, context.items, rollDiceFn, selectRandomFn),
+    coins: [startingCoins[0] + careerCoins[0], startingCoins[1] + careerCoins[1], startingCoins[2] + careerCoins[2]],
+    bonusXp: CHARACTERISTICS_BONUS_XP_4E.inOrder,
+  });
+
+  if (level === 1) {
+    return character;
+  }
+
+  character.career = { id: career.id, number: level };
+  for (let i = 1; i < level; ++i) {
+    character.careerPath.push({ id: career.id, number: i });
+  }
+  character.status = status;
+  character.standing = standing;
+
+  const [skills, skillExpSpent] = advanceCareerSkills4e(
+    { startingSkills: character.skills, careerSkillsByLevel, level },
+    selectRandomFn,
+  );
+  character.skills = skills;
+
+  const [talents, advances, talentAndAttExpSpent] = advanceCareerTalents4e(
     {
-      startingTalents: speciesTalents,
-      career: context.career,
+      startingTalents: character.talents,
+      startingAdvances: character.attributeAdvances,
+      career,
       baseAtts: baseAttributes,
       talents: context.talents,
       talentGroupMap,
-      level: context.level,
+      level,
     },
     selectRandomFn,
   );
   character.talents = talents;
-  character.attributeAdvances = attributeAdvances;
+  character.attributeAdvances = advances;
 
-  const totalExSpent = skillExpSpent + talentAndAttExpSpent + 100 * (context.level - 1);
-  character.currentExp = exp - totalExSpent > 0 ? exp - totalExSpent : 0;
-  character.spentExp = totalExSpent;
+  const totalExpSpent = skillExpSpent + talentAndAttExpSpent + 100 * (level - 1);
+  character.currentExp = Math.max(character.currentExp - totalExpSpent, 0);
+  character.spentExp = totalExpSpent;
   return character;
 }

@@ -7,9 +7,7 @@ import { resolveEntityGroups } from "@/services/wh/character/generation/shared/g
 import {
   applyCareerSkillAdvances5e,
   applySpeciesSkills5e,
-  careerGroupMembers5e,
   careerSkillAdvanceLimit5e,
-  concreteCareerSkills5e,
   fitGuidedSkills5e,
   generateSpeciesSkills5e,
   GuidedSkills5e,
@@ -19,6 +17,7 @@ import {
   randomCareerSkillAdvances5e,
   SkillsContext5e,
 } from "./skills5e.ts";
+import { careerGroupMembers, concreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
 
 describe("skills5e", () => {
   test("generateSpeciesSkills5e gives fluent languages +30 and five species skills +5", () => {
@@ -91,7 +90,7 @@ describe("guided skills5e", () => {
 
   test("five species skills, career groups specialised and eight Advances within +15 settle the step", () => {
     expect(guidedSkillsValid5e(valid, context)).toBe(true);
-    expect(concreteCareerSkills5e(valid, context)).toEqual(["s1", "s2", "s3", "loreLaw"]);
+    expect(concreteCareerSkills(valid.specialisations, context)).toEqual(["s1", "s2", "s3", "loreLaw"]);
     expect(guidedSpeciesSkills5e(valid, context)).toEqual({
       lang1: 30,
       sp1: 5,
@@ -126,8 +125,8 @@ describe("guided skills5e", () => {
       skillGroupMap: { ...context.skillGroupMap, lore2: ["loreLaw", "loreHistory"] },
     };
     const g = { ...valid, specialisations: { lore: "loreHistory" } };
-    expect(careerGroupMembers5e(g, withListed, "lore")).toEqual(["loreHistory"]);
-    expect(careerGroupMembers5e(g, withListed, "lore2")).toEqual([]);
+    expect(careerGroupMembers(g.specialisations, withListed, "lore")).toEqual(["loreHistory"]);
+    expect(careerGroupMembers(g.specialisations, withListed, "lore2")).toEqual([]);
     expect(fitGuidedSkills5e({ ...g, specialisations: { lore: "loreLaw" } }, withListed).specialisations).toEqual({});
   });
 

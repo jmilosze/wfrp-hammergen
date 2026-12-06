@@ -8,6 +8,7 @@ import { GuidedState5e, newGuidedState5e } from "@/services/wh/character/generat
 import { testCareer } from "@/services/wh/character/generation/fixtures.ts";
 import { testGuidedContext5e } from "@/services/wh/character/generation/5e/fixtures5e.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
+import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 
 vi.mock("@iconify/vue", () => ({ Icon: { render: () => null } }));
 
@@ -57,14 +58,12 @@ describe("GuidedTalents5e", () => {
   });
 
   test("a roll on a group row asks for the specialisation", async () => {
-    const withGroup = testGuidedContext5e({
-      careers: [career],
-      talents: [
-        ...context.talents,
-        new Talent({ id: "artistic", name: "Artistic", isGroup: true }),
-        ...["painting", "writing"].map((id) => new Talent({ id, name: id, maxRank: 1, group: new Set(["artistic"]) })),
-      ],
-    });
+    const talents = [
+      ...context.talents,
+      new Talent({ id: "artistic", name: "Artistic", isGroup: true }),
+      ...["painting", "writing"].map((id) => new Talent({ id, name: id, maxRank: 1, group: new Set(["artistic"]) })),
+    ];
+    const withGroup = testGuidedContext5e({ careers: [career], talents, talentGroupMap: resolveEntityGroups(talents) });
     const state = ready();
     state.talents.randomRolls = ["artistic", "rand1"];
     const wrapper = mount(GuidedTalents5e, {

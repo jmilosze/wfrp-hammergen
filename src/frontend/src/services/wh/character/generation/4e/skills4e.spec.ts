@@ -3,12 +3,19 @@ import { genProps4e, testSkills4e } from "./fixtures4e.ts";
 import { describe, expect, test } from "vitest";
 import { Skill } from "@/services/wh/content/skill.ts";
 import {
+  advanceCareerSkills4e,
+  fitGuidedSkills4e,
+  GuidedSkills4e,
+  guidedSkillsValid4e,
+  guidedSpeciesSkills4e,
+  SkillsContext4e,
   generateSpeciesSkills4e,
-  CareerSkillsContext,
-  generateCareerSkills4e,
   purchaseSingleAdvance,
   populateSpeciesSkills4e,
+  randomCareerSkillAdvances4e,
 } from "./skills4e.ts";
+import { chooseConcreteCareerSkills } from "@/services/wh/character/generation/shared/skills.ts";
+import { getCareerSkillsByLevel } from "@/services/wh/content/career.ts";
 import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import { selectRandom } from "@/utils/random.ts";
 import { getSelectRandomTest } from "@/testing.ts";
@@ -205,93 +212,52 @@ describe("generateCareerSkills4e", () => {
     });
   });
 
-  describe("generateCareerSkills4e full functionality", () => {
-    test("builds career skills on top of pre-existing skills at Level 1", () => {
-      const startingSkills: Record<string, number> = {
-        s1: 5,
-        s2: 3,
-        prior_unrelated_skill: 10,
-      };
+  // The career's skills by level with the groups settled (the first member of each).
+  const skillsByLevel = (career: Career, skillGroupMap = dummySkillGroupMap) =>
+    chooseConcreteCareerSkills(getCareerSkillsByLevel(career), skillGroupMap, getSelectRandomTest(0));
 
-      const context: CareerSkillsContext = {
-        startingSkills,
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 1,
-      };
-
-      const [skills, expSpent] = generateCareerSkills4e(context, getSelectRandomTest(0));
-
-      // Level 1 creation advances cost 0 XP
-      expect(expSpent).toBe(0);
-
-      // Pre-existing unrelated skill is preserved
-      expect(skills.prior_unrelated_skill).toBe(10);
-
-      // Total advances across level 1 career skills should have increased by 40
-      const careerSkillKeys = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
-      const careerAdvances = careerSkillKeys.reduce((sumValues, key) => sumValues + (skills[key] ?? 0), 0);
-      expect(careerAdvances).toBe(5 + 3 + 40); // 8 initial + 40 level 1 advances
+  describe("randomCareerSkillAdvances4e", () => {
+    test("spreads 40 Advances over the level 1 career skills, at most 10 each", () => {
+      const advances = randomCareerSkillAdvances4e(["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"], selectRandom);
+      expect(Object.values(advances).reduce((sum, x) => sum + x, 0)).toBe(40);
+      expect(Object.values(advances).every((x) => x <= 10)).toBe(true);
+      expect(Object.keys(advances).every((id) => ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"].includes(id))).toBe(
+        true,
+      );
     });
 
-    test("works without pre-existing skills at Level 1", () => {
-      const context: CareerSkillsContext = {
-        startingSkills: {},
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 1,
-      };
+    test("stops when every skill has 10 Advances", () => {
+      expect(randomCareerSkillAdvances4e(["s1", "s2"], getSelectRandomTest(0))).toEqual({ s1: 10, s2: 10 });
+    });
+  });
 
-      const [skills, expSpent] = generateCareerSkills4e(context, getSelectRandomTest(0));
+  describe("advanceCareerSkills4e", () => {
+    test("a level 1 character keeps its skills and spends no XP", () => {
+      const startingSkills = { s1: 15, prior_unrelated_skill: 10 };
+      const [skills, expSpent] = advanceCareerSkills4e(
+        { startingSkills, careerSkillsByLevel: skillsByLevel(dummyCareer), level: 1 },
+        getSelectRandomTest(0),
+      );
       expect(expSpent).toBe(0);
-
-      const careerSkillKeys = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
-      const totalAdvances = careerSkillKeys.reduce((sumValues, key) => sumValues + (skills[key] ?? 0), 0);
-      expect(totalAdvances).toBe(40);
+      expect(skills).toEqual(startingSkills);
     });
 
     test("progresses through all 4 career tiers with cumulative XP and backfilled prerequisites", () => {
-      const contextLvl1: CareerSkillsContext = {
-        startingSkills: {},
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 1,
-      };
-      const [skills1, xp1] = generateCareerSkills4e(contextLvl1, getSelectRandomTest(0));
-      expect(xp1).toBe(0);
-      expect(Object.values(skills1).reduce((sumValues, v) => sumValues + v, 0)).toBe(40);
+      const careerSkillsByLevel = skillsByLevel(dummyCareer);
+      const startingSkills = randomCareerSkillAdvances4e(careerSkillsByLevel[0], getSelectRandomTest(0));
+      const advance = (level: 2 | 3 | 4) =>
+        advanceCareerSkills4e({ startingSkills, careerSkillsByLevel, level }, getSelectRandomTest(0));
 
-      const contextLvl2: CareerSkillsContext = {
-        startingSkills: {},
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 2,
-      };
-      const [skills2, xp2] = generateCareerSkills4e(contextLvl2, getSelectRandomTest(0));
-      expect(xp2).toBeGreaterThan(xp1);
-      // Level 2 skills should be present
+      const [skills2, xp2] = advance(2);
+      expect(xp2).toBeGreaterThan(0);
       expect((skills2.s9 ?? 0) + (skills2.s10 ?? 0)).toBeGreaterThan(0);
 
-      const contextLvl3: CareerSkillsContext = {
-        startingSkills: {},
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 3,
-      };
-      const [skills3, xp3] = generateCareerSkills4e(contextLvl3, getSelectRandomTest(0));
+      const [skills3, xp3] = advance(3);
       expect(xp3).toBeGreaterThan(xp2);
-      // Level 3 skills should be present
       expect((skills3.s11 ?? 0) + (skills3.s12 ?? 0)).toBeGreaterThan(0);
 
-      const contextLvl4: CareerSkillsContext = {
-        startingSkills: {},
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 4,
-      };
-      const [skills4, xp4] = generateCareerSkills4e(contextLvl4, getSelectRandomTest(0));
+      const [skills4, xp4] = advance(4);
       expect(xp4).toBeGreaterThan(xp3);
-      // Level 4 skills should be present
       expect((skills4.s13 ?? 0) + (skills4.s14 ?? 0)).toBeGreaterThan(0);
 
       // Level 4 prerequisites require at least 8 career skills to have reached >= 15 advances
@@ -306,58 +272,26 @@ describe("generateCareerSkills4e", () => {
         level1: { ...copyCareerLevel(zeroCareerLevel), skills: new Set(["melee_brawling"]) },
         level2: { ...copyCareerLevel(zeroCareerLevel), skills: new Set(["melee"]) },
       });
-      const context: CareerSkillsContext = {
-        // Melee (Basic) comes from species skills only, so the Melee (Any) placeholder may still pick it.
-        startingSkills: { melee_basic: 5 },
-        career,
-        skillGroupMap: { melee: ["melee_basic", "melee_brawling"] },
-        level: 2,
-      };
-
-      const [skills] = generateCareerSkills4e(context, getSelectRandomTest(0));
-
+      const careerSkillsByLevel = skillsByLevel(career, { melee: ["melee_basic", "melee_brawling"] });
+      // Melee (Basic) comes from species skills only, so the Melee (Any) placeholder may still pick it.
+      const [skills] = advanceCareerSkills4e(
+        { startingSkills: { melee_basic: 5 }, careerSkillsByLevel, level: 2 },
+        getSelectRandomTest(0),
+      );
       // Level 2 budget of 30 advances goes to the group pick, Melee (Basic), on top of its 5 species advances.
       expect(skills.melee_basic).toBe(5 + 30);
     });
 
-    test("a group career skill never picks a skill the career already has, even if it is also a species skill", () => {
-      const career = new Career({
-        id: "c_species_career",
-        level1: { ...copyCareerLevel(zeroCareerLevel), skills: new Set(["melee_basic"]) },
-        level2: { ...copyCareerLevel(zeroCareerLevel), skills: new Set(["melee"]) },
-      });
-      const context: CareerSkillsContext = {
-        startingSkills: { melee_basic: 5 },
-        career,
-        skillGroupMap: { melee: ["melee_basic", "melee_brawling"] },
-        level: 2,
-      };
-
-      const [skills] = generateCareerSkills4e(context, getSelectRandomTest(0));
-
-      // Melee (Basic) is a level 1 career skill, so Melee (Any) at level 2 resolves to Melee (Brawling).
-      expect(skills.melee_brawling).toBe(30);
-    });
-
     test("does not advance species skills unless they are in the career, even up to Level 4", () => {
-      const startingSkills: Record<string, number> = {
-        s1: 5, // in career level 1
-        species_only_skill: 3, // not in career
-      };
-
-      const context: CareerSkillsContext = {
-        startingSkills,
-        career: dummyCareer,
-        skillGroupMap: dummySkillGroupMap,
-        level: 4,
-      };
-
-      const [skills] = generateCareerSkills4e(context, getSelectRandomTest(0));
-
-      // Non-career species skill must never receive any advances
+      const [skills] = advanceCareerSkills4e(
+        {
+          startingSkills: { s1: 5, species_only_skill: 3 },
+          careerSkillsByLevel: skillsByLevel(dummyCareer),
+          level: 4,
+        },
+        getSelectRandomTest(0),
+      );
       expect(skills.species_only_skill).toBe(3);
-
-      // Career skill that was also a species skill can be advanced
       expect(skills.s1).toBeGreaterThanOrEqual(15);
     });
   });
@@ -377,5 +311,49 @@ describe("populateSpeciesSkills4e", () => {
     const character = new Character({ species: SpeciesWithRegion.None });
     populateSpeciesSkills4e(character, testSkills4e, genProps4e);
     expect(character.skills).toEqual({});
+  });
+});
+
+describe("guided skills4e", () => {
+  const context: SkillsContext4e = {
+    speciesSkills: ["sp1", "sp2", "sp3", "sp4", "sp5", "sp6", "lore"],
+    level1Skills: ["s1", "s2", "s3", "melee"],
+    skillGroupMap: { lore: ["loreLaw", "loreHistory"], melee: ["meleeBasic", "meleeBrawling"] },
+  };
+  const valid: GuidedSkills4e = {
+    species: {
+      sp1: { skill: "sp1", advances: 5 },
+      sp2: { skill: "sp2", advances: 5 },
+      lore: { skill: "loreLaw", advances: 5 },
+      sp4: { skill: "sp4", advances: 3 },
+      sp5: { skill: "sp5", advances: 3 },
+      sp6: { skill: "sp6", advances: 3 },
+    },
+    specialisations: { melee: "meleeBasic" },
+    advances: { s1: 10, s2: 10, s3: 10, meleeBasic: 10 },
+  };
+
+  test("3 species skills at 5 Advances, 3 at 3, every group specialised, and 40 career Advances", () => {
+    expect(guidedSkillsValid4e(valid, context)).toBe(true);
+    expect(guidedSpeciesSkills4e(valid)).toEqual({ sp1: 5, sp2: 5, loreLaw: 5, sp4: 3, sp5: 3, sp6: 3 });
+    expect(guidedSkillsValid4e({ ...valid, advances: { ...valid.advances, s1: 9 } }, context)).toBe(false);
+    const fourFives = { ...valid.species, sp6: { skill: "sp6", advances: 5 as const } };
+    expect(guidedSkillsValid4e({ ...valid, species: fourFives }, context)).toBe(false);
+    const unpicked = { ...valid.species, lore: { skill: "", advances: 5 as const } };
+    expect(guidedSkillsValid4e({ ...valid, species: unpicked }, context)).toBe(false);
+  });
+
+  test("a career with fewer skills spends only what fits at 10 each", () => {
+    const short = { ...context, level1Skills: ["s1", "s2"] };
+    expect(guidedSkillsValid4e({ ...valid, specialisations: {}, advances: { s1: 10, s2: 10 } }, short)).toBe(true);
+  });
+
+  test("fitting drops picks the new species or career doesn't have", () => {
+    const other = { ...context, speciesSkills: ["sp1"], level1Skills: ["s1"] };
+    expect(fitGuidedSkills4e(valid, other)).toEqual({
+      species: { sp1: { skill: "sp1", advances: 5 } },
+      specialisations: {},
+      advances: { s1: 10 },
+    });
   });
 });
