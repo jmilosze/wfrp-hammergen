@@ -18,6 +18,7 @@ import { traitApi } from "@/services/wh/content/trait.ts";
 import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { creationCareerName } from "@/services/wh/character/generation/shared/career.ts";
 import { GuidedState5e } from "@/services/wh/character/generation/5e/guided5e.ts";
+import { StarSign } from "@/services/wh/character/starSign.ts";
 
 // useCharacterEdit edits a single-edition entity (a character of the given edition): the loaded one, or a new one
 // started from whInstance when nothing is loaded.
@@ -203,6 +204,14 @@ export function useCharacterContent(wh: Ref<Character>, edition: Edition, load4e
 }
 
 export type CharacterContent = ReturnType<typeof useCharacterContent>;
+
+// useStarSignModifiers keeps the characteristics of the character's star sign in step with its sign (also when the
+// sheet gets another character) and the Star Sign Table once it is loaded.
+export function useStarSignModifiers(wh: Ref<Character>, starSigns: () => StarSign[]) {
+  watch([() => wh.value, () => wh.value.starSign, starSigns], () => wh.value.hydrateStarSignModifiers(starSigns()), {
+    immediate: true,
+  });
+}
 
 // useGenerationCareers is the generator's career choice: the careers open to the chosen species that have all four
 // levels, by name (4e ones marked); the chosen one moves to the first option when it is no longer offered.

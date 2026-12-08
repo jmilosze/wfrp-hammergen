@@ -8,6 +8,8 @@ import { describe, expect, test } from "vitest";
 import { testIsEqualTo } from "@/testing.ts";
 import { CharacterModifiers } from "@/services/wh/core/characterModifiers.ts";
 import { Trait } from "@/services/wh/content/trait.ts";
+import { zeroAttributes } from "@/services/wh/core/attributes.ts";
+import { StarSign } from "./starSign.ts";
 
 const characterApiData: CharacterApiData = {
   edition: "4e",
@@ -26,6 +28,7 @@ const characterApiData: CharacterApiData = {
   currentExp: 230,
   careerTicks: 0,
   allow4e: false,
+  starSign: "the-drummer",
   sin: 1,
   corruption: 2,
   status: StatusTier.Brass,
@@ -96,6 +99,7 @@ const character = new Character({
   currentExp: 230,
   careerTicks: 0,
   allow4e: false,
+  starSign: "the-drummer",
   sin: 1,
   corruption: 2,
   status: StatusTier.Brass,
@@ -186,6 +190,7 @@ test("getWounds returns correct value", () => {
       trait1: { value: new CharacterModifiers({ attributes: trait1Attributes }) },
       trait2: { value: new CharacterModifiers({ attributes: trait2Attributes }) },
     },
+    starSign: zeroAttributes(),
   };
 
   char.attributeRolls.T = 3;
@@ -318,7 +323,7 @@ describe("getMovement returns correct value", () => {
   ])("when speciesWithRegion is $name", (t) => {
     const char = character.copy();
     char.species = t.speciesWithRegion;
-    char.modifiers = t.modifiers;
+    char.modifiers = { ...t.modifiers, starSign: zeroAttributes() };
     expect(char.getMovement()).toEqual(t.expected);
   });
 });
@@ -376,7 +381,7 @@ describe("getSize returns correct value", () => {
     },
   ])("$title", (t) => {
     const char = character.copy();
-    char.modifiers = t.modifiers;
+    char.modifiers = { ...t.modifiers, starSign: zeroAttributes() };
     expect(char.getSize()).toEqual(t.expected);
   });
 });
@@ -547,6 +552,7 @@ describe("getTotalAttributes returns correct value", () => {
       mutation1: { value: new CharacterModifiers({ attributes: trait1Attributes }) },
       mutation2: { value: new CharacterModifiers({ attributes: trait2Attributes }) },
     },
+    starSign: zeroAttributes(),
   };
 
   char.attributeAdvances = { WS: 1, BS: 2, S: 3, T: 4, I: 5, Ag: 6, Dex: 7, Int: 8, WP: 9, Fel: 10 };
@@ -856,5 +862,39 @@ describe("Character trappings", () => {
     character.storedItems[0].value = "";
     character.storedItems[0].number = 0;
     expect(character.validateStoredItems().valid).toBe(false);
+  });
+});
+
+describe("star sign", () => {
+  const starSigns: StarSign[] = [
+    {
+      name: "The Drummer",
+      minRoll: 56,
+      maxRoll: 61,
+      outcomes: [
+        {
+          id: "the-drummer",
+          name: "",
+          minRoll: 1,
+          maxRoll: 11,
+          attributes: { WS: 0, BS: 0, S: 0, T: 0, I: 0, Ag: 0, Dex: 0, Int: 0, WP: -3, Fel: 0 },
+          talent: "carouser",
+        },
+      ],
+    },
+  ];
+
+  test("its characteristics count towards the total, not the base", () => {
+    const char = new Character({ species: SpeciesWithRegion.HumanReikland, starSign: "the-drummer" });
+    char.hydrateStarSignModifiers(starSigns);
+    expect(char.getBaseAttributes().WP).toEqual(20);
+    expect(char.getTotalAttributes().WP).toEqual(17);
+    expect(modelToApi(char).baseAttributes.WP).toEqual(20);
+  });
+
+  test("a sign the table doesn't have changes nothing", () => {
+    const char = new Character({ species: SpeciesWithRegion.HumanReikland, starSign: "no-such-sign" });
+    char.hydrateStarSignModifiers(starSigns);
+    expect(char.getTotalAttributes().WP).toEqual(20);
   });
 });

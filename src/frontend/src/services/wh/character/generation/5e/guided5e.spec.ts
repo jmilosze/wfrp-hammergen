@@ -10,6 +10,7 @@ import {
   GUIDED_STEPS_5E,
   GuidedState5e,
   guidedStepDone5e,
+  guidedSteps5e,
   newGuidedState5e,
   revalidate5e,
 } from "./guided5e.ts";
@@ -39,6 +40,7 @@ function finished(): GuidedState5e {
       assigned: zeroAttributes(),
       points: { ...zeroAttributes(), WS: 6 },
     },
+    starSign: { roll: null, starSign: "", talent: null },
     skills: {
       species: { sp1: "sp1", sp2: "sp2", sp3: "sp3", sp4: "sp4", stealth: "stealthRural" },
       specialisations: {},
@@ -63,7 +65,8 @@ function finished(): GuidedState5e {
 
 describe("guided5e", () => {
   test("nothing is done at the start", () => {
-    expect(GUIDED_STEPS_5E.some((x) => guidedStepDone5e(x.id, newGuidedState5e(), context))).toBe(false);
+    const state = newGuidedState5e();
+    expect(guidedSteps5e(state).some((x) => guidedStepDone5e(x.id, state, context))).toBe(false);
   });
 
   test("every step is done once every choice is made; the species roll gives its Fortune", () => {
@@ -88,6 +91,18 @@ describe("guided5e", () => {
     expect(completeChoices5e(state, context)?.allow4e).toBe(false);
     state.allow4e = true;
     expect(completeChoices5e(state, context)?.allow4e).toBe(true);
+  });
+
+  test("the star sign is a step only with 4e content, and gives no XP", () => {
+    const state = finished();
+    state.starSign = { roll: { roll: 10, outcomeRoll: null, id: "big-cross" }, starSign: "big-cross", talent: null };
+    expect(guidedSteps5e(state).map((x) => x.id)).not.toContain("starSign");
+    expect(completeChoices5e(state, context)?.starSign).toEqual({ starSign: "", talent: null });
+    state.allow4e = true;
+    expect(guidedSteps5e(state).map((x) => x.id)).toContain("starSign");
+    expect(completeChoices5e(state, context)?.starSign).toEqual({ starSign: "big-cross", talent: null });
+    state.starSign.starSign = null;
+    expect(guidedStepDone5e("starSign", state, context)).toBe(false);
   });
 
   test("a 4e career is cleared once the creation no longer offers it", () => {

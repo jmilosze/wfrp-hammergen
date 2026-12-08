@@ -9,6 +9,7 @@ import { AttributeName } from "@/services/wh/core/attributes.ts";
 import { Character } from "./character.ts";
 import { GenerationProps, GenerationProps5e } from "./generation/shared/generationProps.ts";
 import { careerAttributes, findCurrentCareer, itemMarks, Marks, skillMarks, talentMarks } from "./marks.ts";
+import { zeroAttributes } from "@/services/wh/core/attributes.ts";
 
 // Soldier: level N has skill sN, talent tN and trapping iN; level 4 has a group skill and talent.
 function level(
@@ -65,6 +66,7 @@ const generationProps: GenerationProps5e = {
   speciesSkills: { [SpeciesWithRegion.HumanReikland]: ["sp1", "sp2", "s1"] },
   speciesLanguages: { [SpeciesWithRegion.HumanReikland]: ["lang"] },
   careerTable: {},
+  starSigns: [],
 };
 
 function character(edition: Edition, career: [string, number] | undefined, careerPath: [string, number][] = []) {
@@ -195,6 +197,7 @@ describe("species skills and talents", () => {
   test("4e generation data has no languages", () => {
     const props4e: GenerationProps = {
       careerTable: {},
+      starSigns: [],
       classItems: {},
       randomTalents: [],
       speciesTalents: {},
@@ -217,6 +220,26 @@ describe("species skills and talents", () => {
   test("a species with Random Talents gets the table's talents as Species (Random), unless they are Species", () => {
     const wh = character("5e", undefined);
     expect(marked(talentMarks(wh, undefined, talents, generationProps), "randomSpecies")).toEqual(["t3"]);
+  });
+
+  test("the star sign's talent is marked Star sign, every member of its group", () => {
+    const wh = new Character({ edition: "4e", species: SpeciesWithRegion.HumanReikland, starSign: "sense" });
+    const props: GenerationProps5e = {
+      ...generationProps,
+      starSigns: [
+        {
+          name: "Sense",
+          minRoll: 1,
+          maxRoll: 101,
+          outcomes: [
+            { id: "sense", name: "", minRoll: 1, maxRoll: 11, attributes: zeroAttributes(), talent: "acuteSense" },
+          ],
+        },
+      ],
+    };
+    expect(marked(talentMarks(wh, undefined, talents, props), "starSign")).toEqual(["acuteSight"]);
+    wh.starSign = "";
+    expect(marked(talentMarks(wh, undefined, talents, props), "starSign")).toEqual([]);
   });
 
   test("a species without Random Talents gets no Species (Random)", () => {

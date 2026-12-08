@@ -35,4 +35,11 @@ defineProps<{ step: GuidedStep4e }>();
       Advances, not part of the rolls: they show in the Advances column of the sheet.
     </p>
   </HelpButton>
+  <HelpButton v-else-if="step === 'starSign'" modalHeader="Star sign">
+    <p class="my-3">
+      Star signs are an optional rule of Archives of the Empire II (pp. 38–46). Keeping the rolled sign gives 25 XP;
+      choosing one gives none. The sign's characteristic changes show as a row of their own on the sheet, and its talent
+      is added as a talent rank. The Witchling Star rolls a d10 for its talent.
+    </p>
+  </HelpButton>
 </template>

@@ -3,6 +3,9 @@ import { computed, watch } from "vue";
 import WizardFrame, { WizardStep } from "@/components/wizard/WizardFrame.vue";
 import GuidedTalents from "@/components/character/guided/GuidedTalents.vue";
 import GuidedTrappings from "@/components/character/guided/GuidedTrappings.vue";
+import GuidedStarSign from "@/components/character/guided/GuidedStarSign.vue";
+import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
+import { STAR_SIGN_BONUS_XP_4E } from "@/services/wh/character/starSign.ts";
 import { CreationChoices4e } from "@/services/wh/character/generation/4e/creation4e.ts";
 import {
   completeChoices4e,
@@ -51,6 +54,7 @@ const steps = computed<WizardStep<GuidedStep4e>[]>(() =>
 
 const talentsContext = computed(() => guidedTalentsContext4e(state.value, props.context));
 const trappingsContext = computed(() => guidedTrappingsContext4e(state.value, props.context));
+const talentGroupMap = computed(() => resolveEntityGroups(props.context.talents));
 
 function finish() {
   const choices = completeChoices4e(state.value, props.context);
@@ -76,6 +80,14 @@ function stepIs(step: GuidedStep4e): boolean {
     <GuidedSpecies4e v-if="stepIs('species')" v-model:state="state" :context="context" />
     <GuidedCareer4e v-else-if="stepIs('career')" v-model:state="state" :context="context" />
     <GuidedAttributes4e v-else-if="stepIs('attributes')" v-model:state="state" :context="context" />
+    <GuidedStarSign
+      v-else-if="stepIs('starSign')"
+      v-model="state.starSign"
+      :starSigns="context.generationProps.starSigns"
+      :talents="context.talents"
+      :talentGroupMap="talentGroupMap"
+      :bonusXp="STAR_SIGN_BONUS_XP_4E"
+    />
     <GuidedSkills4e v-else-if="stepIs('skills')" v-model:state="state" :context="context" />
     <GuidedTalents v-else-if="stepIs('talents')" v-model:talents="state.talents" :context="talentsContext" />
     <GuidedTrappings v-else-if="stepIs('trappings')" v-model:trappings="state.trappings" :context="trappingsContext" />

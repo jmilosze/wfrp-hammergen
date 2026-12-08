@@ -33,4 +33,11 @@ defineProps<{ step: GuidedStep5e }>();
       stays ticked.
     </p>
   </HelpButton>
+  <HelpButton v-else-if="step === 'starSign'" modalHeader="Star sign">
+    <p class="my-3">
+      Star signs are an optional 4e rule of Archives of the Empire II (pp. 38–46), so this step is there only with Allow
+      4e content. 5e gives no XP for keeping the rolled sign. The sign's characteristic changes show as a row of their
+      own on the sheet, and its talent is added as a talent rank. The Witchling Star rolls a d10 for its talent.
+    </p>
+  </HelpButton>
 </template>

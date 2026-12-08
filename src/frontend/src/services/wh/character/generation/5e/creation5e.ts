@@ -10,6 +10,7 @@ import { IdNumberValue, mergeEntries } from "@/utils/idNumberValue.ts";
 import { generateStatusAndStanding } from "@/services/wh/character/generation/shared/status.ts";
 import { applyCareerSkillAdvances5e } from "./skills5e.ts";
 import { getFateFortune5e } from "./fate5e.ts";
+import { addStarSignTalent, StarSignChoice } from "@/services/wh/character/starSign.ts";
 
 // The choices and kept rolls of 5e level 1 creation.
 export interface CreationChoices5e {
@@ -30,6 +31,8 @@ export interface CreationChoices5e {
   speciesTalents: string[];
   // A rank of a level 1 career talent; null only when the career has none left to take.
   careerTalent: string | null;
+  // The optional star sign, a 4e option (Archives of the Empire II, p. 39): only with allow4e.
+  starSign: StarSignChoice;
   // Rolled: the class trappings, and the career trappings of level 1 and the level 2 bonus (p. 36).
   classTrappings: IdNumberValue[];
   careerTrappings: { carried: IdNumberValue[]; stored: IdNumberValue[] };
@@ -54,12 +57,14 @@ export function buildCharacter5e(choices: CreationChoices5e): Character {
   if (choices.careerTalent !== null) {
     talents[choices.careerTalent] = (talents[choices.careerTalent] ?? 0) + 1;
   }
+  addStarSignTalent(talents, choices.starSign);
 
   return new Character({
     id: NEW_ID,
     edition: "5e",
     source: defaultSource(),
     allow4e: choices.allow4e,
+    starSign: choices.starSign.starSign,
     name: choices.name,
     species: choices.species,
     career: { id: choices.career.id, number: 1 },

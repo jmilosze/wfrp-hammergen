@@ -4,7 +4,12 @@ import TextLink from "@/components/ui/TextLink.vue";
 import { Edition } from "@/services/wh/core/edition.ts";
 import PageHeader from "@/components/ui/PageHeader.vue";
 import { defaultSource } from "@/services/wh/core/source.ts";
-import { useCharacterContent, useCharacterEdit, useGenerationCareers } from "@/composables/characterEdit.ts";
+import {
+  useCharacterContent,
+  useCharacterEdit,
+  useGenerationCareers,
+  useStarSignModifiers,
+} from "@/composables/characterEdit.ts";
 import { authRequest } from "@/services/auth.ts";
 import { Character, characterApi } from "@/services/wh/character/character.ts";
 import { computed, ref, watch } from "vue";
@@ -39,6 +44,8 @@ import {
 } from "@/services/wh/content/career.ts";
 import CharacterCareer from "@/components/character/edit/CharacterCareer.vue";
 import CharacterAttributes from "@/components/character/edit/CharacterAttributes.vue";
+import CharacterStarSign from "@/components/character/edit/CharacterStarSign.vue";
+import FormCheckbox from "@/components/form/FormCheckbox.vue";
 import VisibilityField from "@/components/editor/VisibilityField.vue";
 import CharacterStartPanel from "@/components/character/edit/CharacterStartPanel.vue";
 import SheetCard from "@/components/sheet/SheetCard.vue";
@@ -89,6 +96,7 @@ const { wh, canEdit, submitForm, deleteItem, hasChanged, submissionState, resetF
 const content = useCharacterContent(wh, EDITION, false);
 const generationPropsUtils = useGenerationProps(authRequest);
 generationPropsUtils.loadGenerationProps();
+useStarSignModifiers(wh, () => generationPropsUtils.generationProps.value.starSigns);
 
 // What the current career, species and class give, marked in the skills, talents and trappings pickers.
 const currentCareer = computed(() => findCurrentCareer(wh.value, content.careers.own.whList.value));
@@ -189,6 +197,7 @@ const selectedGenSpeciesWithRegionOpts = computed(() =>
   getSpeciesWithRegionList(selectedGenSpecies.value).map((x) => ({ text: printSpeciesRegion(x), value: x })),
 );
 const selectedGenLevel = ref<1 | 2 | 3 | 4>(1);
+const generatorStarSign = ref(false);
 const { careerOpts, selectedCareer: selectedGenCareer } = useGenerationCareers(
   selectedGenSpeciesWithRegion,
   content.careers.own.whList,
@@ -241,6 +250,7 @@ function rollCharacter() {
       items: content.items.own.whList.value,
       generationProps: generationPropsUtils.generationProps.value,
       level: selectedGenLevel.value,
+      starSign: generatorStarSign.value,
     }),
   );
   guidedSummary.value = "";
@@ -304,12 +314,20 @@ const modifierAttributes = computed(() => {
           <SheetSelect v-model="selectedGenCareer" title="Career" :options="careerOpts" />
           <SheetSelect v-model="selectedGenLevel" title="Level" :options="levelOpts" />
         </SheetTable>
+        <label class="flex items-center gap-2 mt-2">
+          <FormCheckbox :checked="generatorStarSign" @change="generatorStarSign = !generatorStarSign" />
+          Star sign
+        </label>
       </template>
       <template #hint>
         <p class="my-1">
           A level 1 character is generated following the character creation chapter of the 4e rulebook. Species and
           career are chosen, not rolled, so the XP for keeping a rolled species or career is not given; the
           characteristics are rolled and kept in order, for 50 XP.
+        </p>
+        <p class="my-1">
+          With Star sign ticked, a star sign is rolled and kept, for 25 XP (Archives of the Empire II, p. 39): its
+          characteristic changes and talent are added.
         </p>
         <p class="my-1">
           The careers in the career box depend on the selected species: you can only select careers open to it,
@@ -406,6 +424,13 @@ const modifierAttributes = computed(() => {
               <SheetCell title="Size">{{ size }}</SheetCell>
               <SheetCell title="Wounds">{{ wounds }}</SheetCell>
             </SheetTable>
+            <CharacterStarSign
+              v-model="wh.starSign"
+              class="-mt-px"
+              :starSigns="generationPropsUtils.generationProps.value.starSigns"
+              :talents="content.talents.own.whList.value"
+              :disabled="!canEdit"
+            />
           </div>
         </div>
       </div>
@@ -459,6 +484,7 @@ const modifierAttributes = computed(() => {
       v-model:attributeAdvances="wh.attributeAdvances"
       :careerAttributes="careerAttributesOfCharacter"
       :otherAttributes="modifierAttributes"
+      :starSignAttributes="wh.starSign === '' ? undefined : wh.getStarSignAttributes()"
       :speciesAttributes="wh.getRacialAttributes()"
       title="Attributes"
       :rollsValidationStatus="validRolls"

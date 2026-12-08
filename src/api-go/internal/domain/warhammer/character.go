@@ -32,7 +32,9 @@ type Character struct {
 	// CareerTicks is the 5e Career Advancement Tracker: ticks in the current career (levels at 10/22/36).
 	CareerTicks int `json:"careerTicks" bson:"careerticks,omitempty" validate:"gte=0,lte=36"`
 	// Allow4e lets a 5e character use 4e content that has no 5e version (one-way: cannot be turned off).
-	Allow4e    bool      `json:"allow4e" bson:"allow4e,omitempty"`
+	Allow4e bool `json:"allow4e" bson:"allow4e,omitempty"`
+	// StarSign is an outcome id of the Star Sign Table (GenStarSignOutcome); empty for none.
+	StarSign   string    `json:"starSign" bson:"starsign,omitempty" validate:"max=50"`
 	Status     Status    `json:"status" validate:"status_valid"`
 	Standing   Standing  `json:"standing" validate:"standing_valid"`
 	Brass      int       `json:"brass" validate:"gte=0,lte=1000000"`
@@ -58,6 +60,9 @@ var characterSpecies5e = []CharacterSpecies{
 func (character *Character) ValidateEdition(e Edition) error {
 	if e != Edition5e && character.Allow4e {
 		return fmt.Errorf("allow4e is only available in 5e")
+	}
+	if e == Edition5e && character.StarSign != "" && !character.Allow4e {
+		return fmt.Errorf("starSign needs allow4e in 5e")
 	}
 	if e == Edition5e && !slices.Contains(characterSpecies5e, character.Species) {
 		return fmt.Errorf("species %s is not available in 5e", character.Species)
@@ -102,7 +107,7 @@ func (character *Character) Init() {
 // and for a 5e character with Allow4e also 4e-only documents (4e content without a 5e version).
 func (character *Character) ToFull(
 	allItems []*Wh, allSkills []*Wh, allTalents []*Wh, allMutations []*Wh,
-	allSpells []*Wh, allPrayers []*Wh, allTraits []*Wh, allCareers []*Wh,
+	allSpells []*Wh, allPrayers []*Wh, allTraits []*Wh, allCareers []*Wh, starSigns []*GenStarSign,
 ) (*CharacterFull, error) {
 	e := character.Edition
 
@@ -160,6 +165,16 @@ func (character *Character) ToFull(
 		career = &found
 	}
 
+	var starSign *CharacterStarSign
+	if character.StarSign != "" {
+		sign, outcome := FindStarSign(starSigns, character.StarSign)
+		if sign == nil {
+			log.Printf("Error finding star sign %s, showing none instead", character.StarSign)
+		} else {
+			starSign = &CharacterStarSign{Id: outcome.Id, Name: sign.Name, OutcomeName: outcome.Name, Attributes: outcome.Attributes}
+		}
+	}
+
 	fullChar := &CharacterFull{
 		Edition:           character.Edition,
 		Name:              character.Name,
@@ -183,6 +198,7 @@ func (character *Character) ToFull(
 		SpentExp:          character.SpentExp,
 		CareerTicks:       character.CareerTicks,
 		Allow4e:           character.Allow4e,
+		StarSign:          starSign,
 		Status:            character.Status,
 		Standing:          character.Standing,
 		Brass:             character.Brass,
@@ -404,39 +420,48 @@ func GetCharacterValidationAliases() map[string]string {
 }
 
 type CharacterFull struct {
-	Edition           Edition          `json:"edition"`
-	Name              string           `json:"name"`
-	Description       string           `json:"description"`
-	Notes             string           `json:"notes"`
-	EquippedItems     []WhNumberValue  `json:"equippedItems"`
-	CarriedItems      []WhNumberValue  `json:"carriedItems"`
-	StoredItems       []WhNumberValue  `json:"storedItems"`
-	Skills            []WhNumber       `json:"skills"`
-	Talents           []WhNumber       `json:"talents"`
-	Species           CharacterSpecies `json:"species"`
-	BaseAttributes    Attributes       `json:"baseAttributes"`
-	AttributeAdvances Attributes       `json:"attributeAdvances"`
-	CareerPath        []WhNumber       `json:"careerPath"`
-	Career            *WhNumber        `json:"career,omitempty"`
-	Fate              int              `json:"fate"`
-	Fortune           int              `json:"fortune"`
-	Resilience        int              `json:"resilience"`
-	Resolve           int              `json:"resolve"`
-	CurrentExp        int              `json:"currentExp"`
-	SpentExp          int              `json:"spentExp"`
-	CareerTicks       int              `json:"careerTicks"`
-	Allow4e           bool             `json:"allow4e"`
-	Status            Status           `json:"status"`
-	Standing          Standing         `json:"standing"`
-	Brass             int              `json:"brass"`
-	Silver            int              `json:"silver"`
-	Gold              int              `json:"gold"`
-	Spells            []*Wh            `json:"spells"`
-	Prayers           []*Wh            `json:"prayers"`
-	Traits            []WhValue        `json:"traits"`
-	Sin               int              `json:"sin"`
-	Corruption        int              `json:"corruption"`
-	Mutations         []*Wh            `json:"mutations"`
+	Edition           Edition            `json:"edition"`
+	Name              string             `json:"name"`
+	Description       string             `json:"description"`
+	Notes             string             `json:"notes"`
+	EquippedItems     []WhNumberValue    `json:"equippedItems"`
+	CarriedItems      []WhNumberValue    `json:"carriedItems"`
+	StoredItems       []WhNumberValue    `json:"storedItems"`
+	Skills            []WhNumber         `json:"skills"`
+	Talents           []WhNumber         `json:"talents"`
+	Species           CharacterSpecies   `json:"species"`
+	BaseAttributes    Attributes         `json:"baseAttributes"`
+	AttributeAdvances Attributes         `json:"attributeAdvances"`
+	CareerPath        []WhNumber         `json:"careerPath"`
+	Career            *WhNumber          `json:"career,omitempty"`
+	Fate              int                `json:"fate"`
+	Fortune           int                `json:"fortune"`
+	Resilience        int                `json:"resilience"`
+	Resolve           int                `json:"resolve"`
+	CurrentExp        int                `json:"currentExp"`
+	SpentExp          int                `json:"spentExp"`
+	CareerTicks       int                `json:"careerTicks"`
+	Allow4e           bool               `json:"allow4e"`
+	StarSign          *CharacterStarSign `json:"starSign"`
+	Status            Status             `json:"status"`
+	Standing          Standing           `json:"standing"`
+	Brass             int                `json:"brass"`
+	Silver            int                `json:"silver"`
+	Gold              int                `json:"gold"`
+	Spells            []*Wh              `json:"spells"`
+	Prayers           []*Wh              `json:"prayers"`
+	Traits            []WhValue          `json:"traits"`
+	Sin               int                `json:"sin"`
+	Corruption        int                `json:"corruption"`
+	Mutations         []*Wh              `json:"mutations"`
+}
+
+// CharacterStarSign is a character's star sign as the sheet shows it; Attributes are its characteristic modifiers.
+type CharacterStarSign struct {
+	Id          string     `json:"id"`
+	Name        string     `json:"name"`
+	OutcomeName string     `json:"outcomeName"`
+	Attributes  Attributes `json:"attributes"`
 }
 
 func (c *CharacterFull) Init() {

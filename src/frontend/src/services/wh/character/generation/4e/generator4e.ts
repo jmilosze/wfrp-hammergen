@@ -1,6 +1,6 @@
 // 4e character generator: species and career are chosen; level 1 creation follows the 4e rulebook with every choice
-// made at random (no bonus XP but the characteristics', as species and career are chosen), and higher levels buy the
-// advances needed to move up each career level.
+// made at random (no bonus XP but the characteristics' and the optional star sign's, as species and career are chosen),
+// and higher levels buy the advances needed to move up each career level.
 import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import {
   Career,
@@ -36,6 +36,7 @@ import { generateCoins4e } from "./wealth4e.ts";
 import { randomExtraFate4e } from "./fate4e.ts";
 import { CHARACTERISTICS_BONUS_XP_4E } from "./experience4e.ts";
 import { buildCharacter4e } from "./creation4e.ts";
+import { NO_STAR_SIGN, randomStarSign, STAR_SIGN_BONUS_XP_4E } from "@/services/wh/character/starSign.ts";
 
 export interface CharacterGeneration4eContext {
   species: SpeciesWithRegion;
@@ -45,6 +46,8 @@ export interface CharacterGeneration4eContext {
   talents: Talent[];
   items: Item[];
   generationProps: GenerationProps;
+  // Roll a star sign and keep it (Archives of the Empire II, p. 39).
+  starSign: boolean;
 }
 
 export interface CharacterGeneration4eRandomFns {
@@ -107,10 +110,13 @@ export function generateCharacter4e(
     careerSkillAdvances: randomCareerSkillAdvances4e(careerSkillsByLevel[0], selectRandomFn),
     speciesTalents: Object.keys(speciesTalents),
     careerTalent: careerTalent,
+    starSign: context.starSign
+      ? randomStarSign(context.generationProps.starSigns, talentGroupMap, rollDiceFn, selectRandomFn)
+      : NO_STAR_SIGN,
     classTrappings: generateClassItems(career, context.generationProps, rollDiceFn, selectRandomFn),
     careerTrappings: generateCareerItems(career, level, context.items, rollDiceFn, selectRandomFn),
     coins: [startingCoins[0] + careerCoins[0], startingCoins[1] + careerCoins[1], startingCoins[2] + careerCoins[2]],
-    bonusXp: CHARACTERISTICS_BONUS_XP_4E.inOrder,
+    bonusXp: CHARACTERISTICS_BONUS_XP_4E.inOrder + (context.starSign ? STAR_SIGN_BONUS_XP_4E : 0),
   });
 
   if (level === 1) {

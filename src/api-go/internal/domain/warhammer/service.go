@@ -30,5 +30,7 @@ type WhDbService interface {
 	Retrieve(ctx context.Context, t WhType, userIds []string, sharedUserIds []string, filter WhFilter) ([]*Wh, error)
 
 	RetrieveGenerationProps(ctx context.Context, e Edition) (*GenProps, error)
+	// RetrieveStarSigns reads only the Star Sign Table of the 4e generation props.
+	RetrieveStarSigns(ctx context.Context) ([]*GenStarSign, error)
 	CreateGenerationProps(ctx context.Context, gp *GenProps) (*GenProps, error)
 }

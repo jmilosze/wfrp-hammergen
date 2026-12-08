@@ -21,7 +21,7 @@ const species = computed(() => guidedSpecies4e(props.state));
 const career = computed(() => guidedCareer4e(props.state, props.context));
 const bonusXp = computed(() => {
   const xp = guidedBonusXp4e(props.state);
-  return xp.species + xp.career + xp.attributes;
+  return xp.species + xp.career + xp.attributes + xp.starSign;
 });
 const skillName = (id: string) => props.context.skills.find((x) => x.id === id)?.name ?? id;
 // The species skills picked (a group's pick is its specialisation; one not yet picked is left out).

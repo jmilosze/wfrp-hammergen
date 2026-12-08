@@ -49,6 +49,7 @@ const TITLES = {
         <b>Species (Random)</b>: the talents of the Random Talents table, for a species that rolls Random Talents. The
         Species filter shows them too.
       </li>
+      <li><b>Star sign</b>: the talent your star sign gives (any specialisation of it, e.g. of Craftsman).</li>
     </ul>
     <ul v-else class="my-1 ml-5 list-disc">
       <li><b>Class</b>: the class trappings of your current career's class, including every option of a choice.</li>

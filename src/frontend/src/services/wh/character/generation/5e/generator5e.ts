@@ -37,6 +37,7 @@ import { CREATION_CHARACTERISTIC_POINTS_5E, randomCreationPoints5e } from "./cha
 import { generateSpeciesSkills5e, randomCareerSkillAdvances5e } from "./skills5e.ts";
 import { randomCareerTalent5e } from "./talents5e.ts";
 import { generateCoins5e } from "./wealth5e.ts";
+import { NO_STAR_SIGN, randomStarSign } from "@/services/wh/character/starSign.ts";
 import { CAREER_TICKS_5E, generateCareerAdvances5e } from "./advancement5e.ts";
 
 export interface CharacterGeneration5eContext {
@@ -51,6 +52,8 @@ export interface CharacterGeneration5eContext {
   talentGroupMap: EntityGroupMap;
   generationProps: GenerationProps5e;
   allow4e: boolean;
+  // Roll a star sign and keep it, a 4e option (Archives of the Empire II, p. 39): only with allow4e. No XP for it.
+  starSign: boolean;
 }
 
 export interface CharacterGeneration5eRandomFns {
@@ -185,6 +188,10 @@ function randomCreationChoices5e(
     careerSkillAdvances: randomCareerSkillAdvances5e(speciesSkills, level1Skills, selectRandomFn),
     speciesTalents: Object.keys(speciesTalents),
     careerTalent: randomCareerTalent5e(level1Talents, speciesTalents, maxRanks, selectRandomFn),
+    starSign:
+      context.allow4e && context.starSign
+        ? randomStarSign(generationProps.starSigns, context.talentGroupMap, rollDiceFn, selectRandomFn)
+        : NO_STAR_SIGN,
     classTrappings: generateClassItems(career, generationProps, rollDiceFn, selectRandomFn),
     careerTrappings: rollCareerTrappings(
       level1Trappings,

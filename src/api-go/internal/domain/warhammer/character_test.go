@@ -38,7 +38,7 @@ func TestCharacterToFullMissingCareer(t *testing.T) {
 
 	// Repeat to make sure the result does not depend on map iteration order.
 	for range 20 {
-		full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers())
+		full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers(), nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -58,7 +58,7 @@ func TestCharacterToFullWithoutCareer(t *testing.T) {
 	character := &Character{Edition: Edition4e}
 	character.Init()
 
-	full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers())
+	full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers(), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestCharacterToFullKeepsTraitValues(t *testing.T) {
 	}
 	character.Init()
 
-	full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, traits, testCareers())
+	full, err := character.ToFull([]*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, traits, testCareers(), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestCharacterToFullKeepsTrappingValues(t *testing.T) {
 	}
 	character.Init()
 
-	full, err := character.ToFull(items, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers())
+	full, err := character.ToFull(items, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, []*Wh{}, testCareers(), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

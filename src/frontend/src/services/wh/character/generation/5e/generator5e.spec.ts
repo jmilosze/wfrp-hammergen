@@ -19,7 +19,17 @@ describe("generateCharacter5e", () => {
     talentGroupMap: resolveEntityGroups(testTalents5e),
     generationProps: genProps5e,
     allow4e: false,
+    starSign: false,
   };
+
+  test("a star sign is rolled only with allow4e, for no XP", () => {
+    for (let i = 0; i < 20; ++i) {
+      const character = generateCharacter5e({ ...context, level: 1, allow4e: true, starSign: true });
+      expect(["big-cross", "witchling-a", "witchling-b"]).toContain(character.starSign);
+      expect(character.currentExp).toBe(0);
+    }
+    expect(generateCharacter5e({ ...context, level: 1, starSign: true }).starSign).toBe("");
+  });
 
   test("level 1 character", () => {
     for (let i = 0; i < 20; ++i) {

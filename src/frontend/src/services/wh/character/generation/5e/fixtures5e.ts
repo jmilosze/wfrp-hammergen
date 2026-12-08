@@ -5,6 +5,7 @@ import { Talent } from "@/services/wh/content/talent.ts";
 import { GenerationProps5e } from "@/services/wh/character/generation/shared/generationProps.ts";
 import { resolveEntityGroups } from "@/services/wh/character/generation/shared/groups.ts";
 import { GuidedContext5e } from "./guided5e.ts";
+import { testStarSigns } from "@/services/wh/character/fixturesStarSigns.ts";
 
 export const testSkills5e = [
   ...ids("s", 1, 22),
@@ -32,6 +33,7 @@ export const genProps5e: GenerationProps5e = {
   speciesSkills: { [SpeciesWithRegion.HumanReikland]: [...ids("sp", 1, 8), "stealth"] },
   speciesLanguages: { [SpeciesWithRegion.HumanReikland]: ["lang1", "lang2"] },
   careerTable: {},
+  starSigns: testStarSigns,
 };
 
 // A guided creation context with the test skills, talents and generation data (no 4e content); careers and items as

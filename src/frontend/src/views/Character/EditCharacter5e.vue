@@ -7,6 +7,7 @@ import PageHeader from "@/components/ui/PageHeader.vue";
 import { defaultSource } from "@/services/wh/core/source.ts";
 import {
   useCharacterContent,
+  useStarSignModifiers,
   useCharacterEdit,
   useCreationAllow4e,
   useGenerationCareers,
@@ -27,6 +28,7 @@ import {
 } from "@/services/wh/content/career.ts";
 import CharacterCareer from "@/components/character/edit/CharacterCareer.vue";
 import CharacterAttributes from "@/components/character/edit/CharacterAttributes.vue";
+import CharacterStarSign from "@/components/character/edit/CharacterStarSign.vue";
 import VisibilityField from "@/components/editor/VisibilityField.vue";
 import CharacterSkills from "@/components/character/edit/CharacterSkills.vue";
 import CharacterTalents from "@/components/character/edit/CharacterTalents.vue";
@@ -104,6 +106,7 @@ const {
 const content = useCharacterContent(wh, EDITION, () => generatorAllow4e.value || guidedState.value.allow4e);
 const generationPropsUtils = useGenerationProps5e(authRequest);
 generationPropsUtils.loadGenerationProps();
+useStarSignModifiers(wh, () => generationPropsUtils.generationProps.value.starSigns);
 
 // What the current career, species and class give, marked in the skills, talents and trappings pickers.
 const currentCareer = computed(() => findCurrentCareer(wh.value, content.careers.withAllowed.value));
@@ -192,6 +195,7 @@ const levelOpts: { text: string; value: 1 | 2 | 3 | 4 }[] = [
 
 const selectedGenSpecies = ref(SpeciesWithRegion.HumanReikland);
 const selectedGenLevel = ref<1 | 2 | 3 | 4>(1);
+const generatorStarSign = ref(false);
 const { careerOpts, selectedCareer: selectedGenCareer } = useGenerationCareers(
   selectedGenSpecies,
   computed(() => generatorContent.value.careers),
@@ -240,6 +244,7 @@ function rollCharacter() {
       talentGroupMap,
       generationProps: generationPropsUtils.generationProps.value,
       allow4e: generatorAllow4e.value,
+      starSign: generatorStarSign.value,
     }),
   );
   allow4eCreated(generatorAllow4e.value);
@@ -332,6 +337,10 @@ const modifierAttributes = computed(() => {
           />
           Allow 4e content
         </label>
+        <label v-if="generatorAllow4e" class="flex items-center gap-2 mt-2">
+          <FormCheckbox :checked="generatorStarSign" @change="generatorStarSign = !generatorStarSign" />
+          Star sign
+        </label>
       </template>
       <template #hint>
         <p class="my-1">
@@ -347,6 +356,10 @@ const modifierAttributes = computed(() => {
           4e content ticked, it also lists Hammergen's 4e careers that have no 5e version, marked (4e), and the
           generated character allows 4e content; once saved, that cannot be turned off. Group skills and talents (e.g.
           Lore (Any)) are always picked from 5e content.
+        </p>
+        <p class="my-1">
+          With Allow 4e content, Star sign rolls a star sign, a 4e option (Archives of the Empire II, p. 39): its
+          characteristic changes and talent are added. 5e gives no XP for keeping it.
         </p>
         <p class="my-1">
           The character gets the trappings of its class and the trappings and money of every career level up to the
@@ -448,6 +461,15 @@ const modifierAttributes = computed(() => {
               <SheetCell title="Size">{{ size }}</SheetCell>
               <SheetCell title="Wounds">{{ wounds }}</SheetCell>
             </SheetTable>
+            <!-- A 4e option (Archives of the Empire II), so only with Allow 4e content. -->
+            <CharacterStarSign
+              v-if="wh.allow4e"
+              v-model="wh.starSign"
+              class="-mt-px"
+              :starSigns="generationPropsUtils.generationProps.value.starSigns"
+              :talents="content.talents.withAllowed.value"
+              :disabled="!canEdit"
+            />
           </div>
           <CharacterExperience
             v-model:currentExp="wh.currentExp"
@@ -516,6 +538,7 @@ const modifierAttributes = computed(() => {
       v-model:attributeAdvances="wh.attributeAdvances"
       :careerAttributes="careerAttributesOfCharacter"
       :otherAttributes="modifierAttributes"
+      :starSignAttributes="wh.starSign === '' ? undefined : wh.getStarSignAttributes()"
       :speciesAttributes="wh.getRacialAttributes()"
       :advanceStep="ADVANCE_STEP"
       title="Attributes"

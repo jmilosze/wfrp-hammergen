@@ -35,6 +35,7 @@ const characterFullApiData: CharacterFullApiData = {
   currentExp: 230,
   careerTicks: 0,
   allow4e: false,
+  starSign: null,
   status: 1,
   standing: 2,
   description: "character display",
@@ -1075,6 +1076,7 @@ const characterFull = {
   edition: "4e",
   name: "charDisplay",
   species: "Wood Elf",
+  starSign: "",
   size: "Small",
   fate: 1,
   fortune: 2,
@@ -1361,6 +1363,19 @@ test("apiResponseToCharacterFull of a 5e character with 4e content counts 4e tra
   ]);
   // ...and 4e content is marked.
   expect(full.talents.map((x) => x.name)).toEqual(["talent_1 (4e)", "talent_2 (4e)", "talent_3 (4e)"]);
+});
+
+test("apiResponseToCharacterFull of a character with a star sign", () => {
+  const witch = { WS: 0, BS: 0, S: -5, T: 0, I: 0, Ag: 0, Dex: 0, Int: 0, WP: 0, Fel: 0 };
+  const withStarSign: CharacterFullApiData = {
+    ...characterFullApiData,
+    starSign: { id: "witchling-star-witch", name: "The Witchling Star", outcomeName: "Witch!", attributes: witch },
+  };
+  const full = apiResponseToCharacterFull({ ...characterFullApiResponse, object: withStarSign });
+
+  expect(full.starSign).toEqual("The Witchling Star (Witch!)");
+  expect(full.otherAttributes.S).toEqual(characterFull.otherAttributes.S - 5);
+  expect(full.attributes.S).toEqual(characterFull.attributes.S - 5);
 });
 
 test("apiResponseToCharacterFull of a character without a current career", () => {

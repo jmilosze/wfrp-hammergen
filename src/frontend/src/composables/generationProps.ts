@@ -41,7 +41,7 @@ function useLoadedGenerationProps<T>(initial: T, load: () => Promise<T>) {
 
 export function useGenerationProps(axiosInstance: AxiosInstance) {
   return useLoadedGenerationProps<GenerationProps>(
-    { classItems: {}, randomTalents: [], speciesTalents: {}, speciesSkills: {}, careerTable: {} },
+    { classItems: {}, randomTalents: [], speciesTalents: {}, speciesSkills: {}, careerTable: {}, starSigns: [] },
     () => getGenerationProps(axiosInstance),
   );
 }
@@ -55,6 +55,7 @@ export function useGenerationProps5e(axiosInstance: AxiosInstance) {
       speciesSkills: {},
       speciesLanguages: {},
       careerTable: {},
+      starSigns: [],
     },
     () => getGenerationProps5e(axiosInstance),
   );
