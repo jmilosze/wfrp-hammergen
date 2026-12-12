@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TrappingNames from "../TrappingNames.vue";
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import SheetTable from "@/components/sheet/SheetTable.vue";
@@ -109,12 +111,27 @@ const speciesTalents = computed(() => {
       <span v-if="fortuneBonus > 0">(+1 for keeping the roll)</span> · Movement {{ getMovement5e(species, 0) }}
     </p>
     <dl class="mt-2 grid gap-x-3 gap-y-1 @md:grid-cols-[auto_1fr]">
-      <dt class="font-semibold">Fluent languages</dt>
-      <dd>{{ languages }}</dd>
       <dt class="font-semibold">Skills</dt>
-      <dd>{{ speciesSkills }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="id in species === null ? [] : (context.generationProps.speciesSkills[species] ?? [])" :key="id">
+          {{ skillName(id) }} <EntryInfoButton :id="id" routeName="skill" />
+        </span>
+      </dd>
       <dt class="font-semibold">Talents</dt>
-      <dd>{{ speciesTalents }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span
+          v-for="(entry, index) in species === null
+            ? []
+            : speciesTalentEntries(context.generationProps.speciesTalents[species] ?? [])"
+          :key="index"
+        >
+          <template v-for="(id, optionIndex) in entry.options" :key="optionIndex">
+            {{ optionIndex > 0 ? " or " : "" }}
+            <template v-if="id === RANDOM_TALENT">Random Talent</template>
+            <template v-else> {{ talentName(id) }} <EntryInfoButton :id="id" routeName="talent" /> </template>
+          </template>
+        </span>
+      </dd>
     </dl>
   </div>
 </template>
