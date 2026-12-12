@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
 import { computed } from "vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import FormCheckbox from "@/components/form/FormCheckbox.vue";
@@ -128,6 +129,7 @@ function canAdd(skill: string): boolean {
           />
           {{ nameOf(entry) }}
         </label>
+        <EntryInfoButton :id="g.species[entry] || entry" routeName="skill" />
         <select
           v-if="isGroup(entry) && entry in g.species"
           class="max-w-full rounded border border-neutral-300 bg-editable px-1 py-0.5"
@@ -170,7 +172,7 @@ function canAdd(skill: string): boolean {
             <tr v-for="row in careerRows" :key="row.id" class="border-b border-neutral-200">
               <td class="py-1 pr-1.5 break-words">
                 <div v-if="isGroup(row.id)" class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>{{ nameOf(row.id) }}</span>
+                  <span>{{ nameOf(row.id) }} <EntryInfoButton :id="row.skill ?? row.id" routeName="skill" /></span>
                   <select
                     class="min-w-24 flex-1 rounded border border-neutral-300 bg-editable px-1 py-0.5"
                     :value="row.skill ?? ''"
@@ -183,7 +185,7 @@ function canAdd(skill: string): boolean {
                     </option>
                   </select>
                 </div>
-                <template v-else>{{ nameOf(row.id) }}</template>
+                <template v-else>{{ nameOf(row.id) }} <EntryInfoButton :id="row.id" routeName="skill" /></template>
               </td>
               <td class="py-1 px-1.5">
                 <span v-if="row.skill !== null" class="flex items-center justify-center gap-1">

@@ -2,6 +2,7 @@
 import { isNew } from "@/services/wh/core/entity.ts";
 import { computed, ref } from "vue";
 import { useEdition } from "@/composables/edition.ts";
+import { provideEntryEdition } from "@/composables/entryInfo.ts";
 import { Character, characterApi } from "@/services/wh/character/character.ts";
 import { authRequest } from "@/services/auth.ts";
 import AlertBlock from "@/components/ui/AlertBlock.vue";
@@ -27,6 +28,7 @@ if (!isNew(props.id)) {
 }
 
 const edition = computed(() => (isNew(props.id) ? selectedEdition.value : character.value?.edition));
+provideEntryEdition(edition);
 </script>
 
 <template>

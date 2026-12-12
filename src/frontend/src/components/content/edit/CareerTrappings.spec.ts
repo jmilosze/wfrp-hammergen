@@ -137,7 +137,7 @@ describe("CareerTrappings", () => {
   test("read-only, shows trappings and money as text", () => {
     const wrapper = mountTrappings([bowOrWeapon], [{ coin: "brass", number: "2d10" }], true);
 
-    expect(buttonNames(wrapper)).toEqual([]);
+    expect(buttonNames(wrapper)).toEqual(["Quick info", "Quick info", "Quick info"]);
     expect(wrapper.find("select").exists()).toBe(false);
     expect(wrapper.find("input").exists()).toBe(false);
     expect(wrapper.findAll("td").map((x) => x.text())).toEqual([
