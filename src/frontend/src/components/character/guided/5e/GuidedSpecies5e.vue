@@ -63,25 +63,6 @@ const languages = computed(() =>
     ? ""
     : (props.context.generationProps.speciesLanguages[species.value] ?? []).map(skillName).join(", "),
 );
-const speciesSkills = computed(() =>
-  species.value === null
-    ? ""
-    : (props.context.generationProps.speciesSkills[species.value] ?? []).map(skillName).join(", "),
-);
-// The talents, with the Random Talents counted ("4 Random Talents") rather than listed one by one.
-const speciesTalents = computed(() => {
-  if (species.value === null) {
-    return "";
-  }
-  const entries = speciesTalentEntries(props.context.generationProps.speciesTalents[species.value] ?? []);
-  const random = entries.filter((x) => x.options.length === 1 && x.options[0] === RANDOM_TALENT).length;
-  return [
-    ...entries
-      .filter((x) => !(x.options.length === 1 && x.options[0] === RANDOM_TALENT))
-      .map((x) => x.options.map(talentName).join(" or ")),
-    ...(random === 0 ? [] : [random === 1 ? "1 Random Talent" : `${random} Random Talents`]),
-  ].join(", ");
-});
 </script>
 
 <template>
@@ -111,6 +92,8 @@ const speciesTalents = computed(() => {
       <span v-if="fortuneBonus > 0">(+1 for keeping the roll)</span> · Movement {{ getMovement5e(species, 0) }}
     </p>
     <dl class="mt-2 grid gap-x-3 gap-y-1 @md:grid-cols-[auto_1fr]">
+      <dt class="font-semibold">Fluent languages</dt>
+      <dd>{{ languages }}</dd>
       <dt class="font-semibold">Skills</dt>
       <dd class="flex flex-wrap gap-x-3">
         <span v-for="id in species === null ? [] : (context.generationProps.speciesSkills[species] ?? [])" :key="id">
