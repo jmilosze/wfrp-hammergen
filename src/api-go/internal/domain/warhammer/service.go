@@ -11,6 +11,8 @@ type WhFilter struct {
 	WhIds     []string
 	SkillIds  []string
 	TalentIds []string
+	// ExcludePublic leaves out public documents, which the service keeps in memory instead (HG-50).
+	ExcludePublic bool
 }
 
 type WhService interface {
@@ -28,9 +30,9 @@ type WhDbService interface {
 	Update(ctx context.Context, t WhType, wh *Wh, userId string) (*Wh, error)
 	Delete(ctx context.Context, t WhType, e Edition, whId string, userId string) error
 	Retrieve(ctx context.Context, t WhType, userIds []string, sharedUserIds []string, filter WhFilter) ([]*Wh, error)
+	// RetrievePublic reads every public document of a content type with all its edition variants.
+	RetrievePublic(ctx context.Context, t WhType) ([]*Wh, error)
 
 	RetrieveGenerationProps(ctx context.Context, e Edition) (*GenProps, error)
-	// RetrieveStarSigns reads only the Star Sign Table of the 4e generation props.
-	RetrieveStarSigns(ctx context.Context) ([]*GenStarSign, error)
 	CreateGenerationProps(ctx context.Context, gp *GenProps) (*GenProps, error)
 }

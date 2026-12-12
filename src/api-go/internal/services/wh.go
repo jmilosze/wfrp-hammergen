@@ -15,12 +15,21 @@ import (
 )
 
 type WhService struct {
-	Validator   *validator.Validate
-	WhDbService wh.WhDbService
+	Validator     *validator.Validate
+	WhDbService   wh.WhDbService
+	publicContent *expiringCache[wh.WhType, []*wh.Wh]
+	genProps      *expiringCache[wh.Edition, *wh.GenProps]
 }
 
-func NewWhService(v *validator.Validate, db wh.WhDbService) *WhService {
-	return &WhService{Validator: v, WhDbService: db}
+// NewWhService keeps public content and generation data in memory for publicCacheTtl. Admins always read content from
+// the database, so they see their own saves at once.
+func NewWhService(v *validator.Validate, db wh.WhDbService, publicCacheTtl time.Duration, now func() time.Time) *WhService {
+	return &WhService{
+		Validator:     v,
+		WhDbService:   db,
+		publicContent: newExpiringCache(publicCacheTtl, now, loadPublicContent(db)),
+		genProps:      newExpiringCache(publicCacheTtl, now, db.RetrieveGenerationProps),
+	}
 }
 
 func (s *WhService) Create(ctx context.Context, t wh.WhType, w *wh.Wh, c *auth.Claims) (*wh.Wh, error) {
@@ -54,6 +63,7 @@ func (s *WhService) Create(ctx context.Context, t wh.WhType, w *wh.Wh, c *auth.C
 	if err != nil {
 		return nil, fmt.Errorf("failed to create wh: %w", err)
 	}
+	s.clearPublicAfterWrite(t, c)
 
 	return createdWh, nil
 }
@@ -149,6 +159,7 @@ func (s *WhService) Update(ctx context.Context, t wh.WhType, w *wh.Wh, c *auth.C
 	if err != nil {
 		return nil, fmt.Errorf("failed to update wh: %w", err)
 	}
+	s.clearPublicAfterWrite(t, c)
 
 	return updatedWh, nil
 }
@@ -172,8 +183,17 @@ func (s *WhService) Delete(ctx context.Context, t wh.WhType, e wh.Edition, whId 
 	if err != nil {
 		return fmt.Errorf("failed to delete wh: %w", err)
 	}
+	s.clearPublicAfterWrite(t, c)
 
 	return nil
+}
+
+// clearPublicAfterWrite reloads a type's public content on this instance after an admin, the only one who can own
+// public content, writes to it. Other instances keep theirs until it expires.
+func (s *WhService) clearPublicAfterWrite(t wh.WhType, c *auth.Claims) {
+	if c.Admin {
+		s.publicContent.clear(t)
+	}
 }
 
 func (s *WhService) Get(ctx context.Context, t wh.WhType, c *auth.Claims, full bool, errIfNotFound bool, filter wh.WhFilter) ([]*wh.Wh, error) {
@@ -184,18 +204,10 @@ func (s *WhService) Get(ctx context.Context, t wh.WhType, c *auth.Claims, full b
 		return nil, fmt.Errorf("%w: edition is required with full content or career filters", domain.ErrInvalidArguments)
 	}
 
-	users := []string{c.Id}
-
-	whs, err := s.WhDbService.Retrieve(ctx, t, users, c.SharedAccounts, filter)
+	whsRet, err := s.retrieve(ctx, t, c, filter)
 	if err != nil {
-		return nil, fmt.Errorf("failed to retreive wh: %w", err)
+		return nil, err
 	}
-
-	for _, v := range whs {
-		v.Init()
-	}
-
-	whsRet := whs
 
 	if full {
 		var whErr error
@@ -214,6 +226,41 @@ func (s *WhService) Get(ctx context.Context, t wh.WhType, c *auth.Claims, full b
 	}
 
 	return whsRet, nil
+}
+
+// retrieve reads the documents the user may see. For non-admins the public content comes from memory and only their
+// own and shared documents from the database; anonymous users have none of those.
+func (s *WhService) retrieve(ctx context.Context, t wh.WhType, c *auth.Claims, filter wh.WhFilter) ([]*wh.Wh, error) {
+	if c.Admin || !wh.HasEditions(t) {
+		return s.retrieveFromDb(ctx, t, c, filter)
+	}
+
+	public, err := s.publicContent.get(ctx, t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve public wh: %w", err)
+	}
+	whs := matchingPublic(public, filter)
+
+	if c.Id == "anonymous" && len(c.SharedAccounts) == 0 {
+		return whs, nil
+	}
+	filter.ExcludePublic = true
+	own, err := s.retrieveFromDb(ctx, t, c, filter)
+	if err != nil {
+		return nil, err
+	}
+	return append(whs, own...), nil
+}
+
+func (s *WhService) retrieveFromDb(ctx context.Context, t wh.WhType, c *auth.Claims, filter wh.WhFilter) ([]*wh.Wh, error) {
+	whs, err := s.WhDbService.Retrieve(ctx, t, []string{c.Id}, c.SharedAccounts, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retreive wh: %w", err)
+	}
+	for _, v := range whs {
+		v.Init()
+	}
+	return whs, nil
 }
 
 func retrieveFullItems(ctx context.Context, whService *WhService, e wh.Edition, claims *auth.Claims, items []*wh.Wh) ([]*wh.Wh, error) {
@@ -441,9 +488,9 @@ func retrieveFullCharactersOfEdition(ctx context.Context, whService *WhService, 
 	var starSigns []*wh.GenStarSign
 	if hasStarSign {
 		var err error
-		starSigns, err = whService.WhDbService.RetrieveStarSigns(ctx)
+		starSigns, err = whService.starSigns(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("failed to get star signs: %w", err)
+			return nil, err
 		}
 	}
 
@@ -482,17 +529,28 @@ func missingIds(ids []string, whs []*wh.Wh) []string {
 }
 
 func (s *WhService) GetGenerationProps(ctx context.Context, e wh.Edition) (*wh.GenProps, error) {
-	generationPropsMap, err := s.WhDbService.RetrieveGenerationProps(ctx, e)
+	genProps, err := s.genProps.get(ctx, e)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get generationProps: %w", err)
 	}
-
-	if e == wh.Edition5e {
-		generationPropsMap.StarSigns, err = s.WhDbService.RetrieveStarSigns(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get star signs: %w", err)
-		}
+	if e == wh.Edition4e {
+		return genProps, nil
 	}
 
-	return generationPropsMap, nil
+	starSigns, err := s.starSigns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	withStarSigns := *genProps
+	withStarSigns.StarSigns = starSigns
+	return &withStarSigns, nil
+}
+
+// starSigns is the Star Sign Table, which only the 4e generation props hold.
+func (s *WhService) starSigns(ctx context.Context) ([]*wh.GenStarSign, error) {
+	genProps4e, err := s.genProps.get(ctx, wh.Edition4e)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get star signs: %w", err)
+	}
+	return genProps4e.StarSigns, nil
 }

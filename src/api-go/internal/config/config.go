@@ -48,6 +48,8 @@ type UserService struct {
 
 type WhService struct {
 	CreateMocks bool `default:"false" split_words:"true"`
+	// PublicCacheTtl is how long each instance keeps public content in memory (HG-50).
+	PublicCacheTtl time.Duration `default:"60m" split_words:"true"`
 }
 
 type Jwt struct {
