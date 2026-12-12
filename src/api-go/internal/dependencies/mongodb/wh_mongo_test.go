@@ -438,3 +438,31 @@ func TestWhDbCreateIndexesRejectsUniquenessMismatch(t *testing.T) {
 	_, err = NewWhDbService(db, true)
 	require.ErrorContains(t, err, "unique=false, want true")
 }
+
+func TestRetrievePublicAndExcludePublic(t *testing.T) {
+	s := newTestWhDbService(t)
+	ctx := context.Background()
+	public := newTestMutation("700000000000000000000301", "public", warhammer.VisibilityPublic, warhammer.Edition4e, warhammer.Edition5e)
+	shared := newTestMutation("700000000000000000000302", "shared", warhammer.VisibilityShared, warhammer.Edition4e)
+	private := newTestMutation("700000000000000000000303", "private", warhammer.VisibilityPrivate, warhammer.Edition4e)
+	otherUser := newTestMutation("700000000000000000000304", "other", warhammer.VisibilityPrivate, warhammer.Edition4e)
+	otherUser.OwnerId = "owner2"
+	for _, w := range []*warhammer.Wh{public, shared, private, otherUser} {
+		_, err := s.Create(ctx, warhammer.WhTypeMutation, w)
+		require.NoError(t, err)
+	}
+
+	found, err := s.RetrievePublic(ctx, warhammer.WhTypeMutation)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.Equal(t, public.Id, found[0].Id)
+	require.Len(t, found[0].Editions, 2)
+
+	found, err = s.Retrieve(ctx, warhammer.WhTypeMutation, []string{"owner1"}, nil, warhammer.WhFilter{Edition: warhammer.Edition4e, ExcludePublic: true})
+	require.NoError(t, err)
+	foundIds := []string{}
+	for _, w := range found {
+		foundIds = append(foundIds, w.Id)
+	}
+	require.ElementsMatch(t, []string{shared.Id, private.Id}, foundIds)
+}

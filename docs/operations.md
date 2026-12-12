@@ -73,11 +73,20 @@ Every write to a database (fix scripts, imports, manual updates, data a deploy n
    - MongoDB must be running: `docker ps --filter name=src-mongodb-1`. If it isn't, start it (`docker start src-mongodb-1`, or `docker compose -f src/docker-compose.yaml up -d mongodb` if the container doesn't exist). Local data should be a recent production snapshot (`db/restore_to_local.sh`); a script that finds unexpected values locally usually means the snapshot is old.
    - Run the script with `--dry-run`, then for real.
    - Type check: from `src/api-go`, `go run ./cmd/checkdata` must end with "0 the API cannot read". It decodes every document with the API's own types (read only).
-   - API check: start the API on `:8082` (see "Local environment"; the owner's API on `:8080` may not be running), then for every type the change touched and each edition it has, `curl -s "http://localhost:8082/api/wh/<type>?edition=<4e|5e>"` must return 200 and show the changed documents with their new values. Stop the `:8082` API afterwards.
-2. **Staging** (`MONGO_URI`/`DB_NAME` from the staging config): `--dry-run`, write, `go run ./cmd/checkdata` (it reads `MONGO_URI` and `DB_NAME`), then the same `curl` checks against the staging API (`VITE_ROOT_API` in `src/frontend/.env.gcp_staging`).
-3. **Production**: take the backup ("Backups and restore"), `--dry-run`, write, `go run ./cmd/checkdata`, then the `curl` checks against the production API (`src/frontend/.env.gcp_production`). If a check fails, fix it at once or restore the backup.
+   - API check: start the API on `:8082` (see "Local environment"; the owner's API on `:8080` may not be running) after the write, so its cache of public content is fresh, then for every type the change touched and each edition it has, `curl -s "http://localhost:8082/api/wh/<type>?edition=<4e|5e>"` must return 200 and show the changed documents with their new values. Stop the `:8082` API afterwards.
+2. **Staging** (`MONGO_URI`/`DB_NAME` from the staging config): `--dry-run`, write, `go run ./cmd/checkdata` (it reads `MONGO_URI` and `DB_NAME`), then the same `curl` checks against the staging API (`VITE_ROOT_API` in `src/frontend/.env.gcp_staging`) once its instances have reloaded public content (see "Refreshing cached public content").
+3. **Production**: take the backup ("Backups and restore"), `--dry-run`, write, `go run ./cmd/checkdata`, then the `curl` checks against the production API (`src/frontend/.env.gcp_production`) once its instances have reloaded public content (see "Refreshing cached public content"). If a check fails, fix it at once or restore the backup.
 
 A script's own "Verification passed" only re-reads the values the script wrote; it does not replace the type and API checks.
+
+### Refreshing cached public content
+
+Each API instance keeps public content and the generation data in memory for up to `HAMMERGEN_WHSERVICE_PUBLIC_CACHE_TTL` (60 minutes; HG-50), so changes made by data scripts reach users within that time. To show them at once, e.g. before the API checks, start a new Cloud Run revision, which replaces every instance (a `gcloud` write: ask first), and check that `status.latestReadyRevisionName` changed:
+
+```bash
+gcloud run services update hammergen-<env> --region europe-west1 --update-labels=cache-refresh=$(date +%s)
+gcloud run services describe hammergen-<env> --region europe-west1 --format='value(status.latestReadyRevisionName)'
+```
 
 ## Backups and restore
 

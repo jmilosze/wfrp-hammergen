@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/jmilosze/wfrp-hammergen-go/internal"
 	"github.com/jmilosze/wfrp-hammergen-go/internal/config"
@@ -92,7 +93,7 @@ func run() error {
 	}
 
 	userService := services.NewUserService(&cfg.UserService, userDbService, emailService, jwtService, val)
-	whService := services.NewWhService(val, whDbService)
+	whService := services.NewWhService(val, whDbService, cfg.WhService.PublicCacheTtl, time.Now)
 
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.Server.RequestTimeout)
 	defer cancel()

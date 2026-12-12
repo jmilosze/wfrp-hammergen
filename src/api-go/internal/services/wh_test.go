@@ -75,7 +75,7 @@ func TestIdNumbersToIds(t *testing.T) {
 }
 
 func TestGetRequiresEditionWithFullOrCareerFilters(t *testing.T) {
-	s := NewWhService(nil, nil)
+	s := newTestWhService(t, &fakeWhDb{})
 	ctx := context.Background()
 	claims := &auth.Claims{Id: "user1"}
 
@@ -127,7 +127,7 @@ func newTestWhService(t *testing.T, db wh.WhDbService) *WhService {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewWhService(val, db)
+	return NewWhService(val, db, time.Hour, time.Now)
 }
 
 func TestCreateAndUpdateSetModifiedOn(t *testing.T) {
@@ -178,7 +178,7 @@ func TestUpdateCharacterEditionCannotChange(t *testing.T) {
 }
 
 func TestCreateCharacterRequiresValidEdition(t *testing.T) {
-	s := newTestWhService(t, nil)
+	s := newTestWhService(t, &fakeWhDb{})
 
 	for _, e := range []wh.Edition{"", "6e"} {
 		t.Run(string(e), func(t *testing.T) {
@@ -343,20 +343,33 @@ func TestUpdateCharacterAllow4eCannotBeTurnedOff(t *testing.T) {
 }
 
 // editionWhDb returns the documents of a type that match the filter's ids and edition (characters by id only), and
-// its star signs.
+// generation props with its star signs.
 type editionWhDb struct {
 	wh.WhDbService
 	docs      map[wh.WhType][]*wh.Wh
 	starSigns []*wh.GenStarSign
 }
 
-func (f *editionWhDb) RetrieveStarSigns(_ context.Context) ([]*wh.GenStarSign, error) {
-	return f.starSigns, nil
+func (f *editionWhDb) RetrieveGenerationProps(_ context.Context, _ wh.Edition) (*wh.GenProps, error) {
+	return &wh.GenProps{StarSigns: f.starSigns}, nil
+}
+
+func (f *editionWhDb) RetrievePublic(_ context.Context, t wh.WhType) ([]*wh.Wh, error) {
+	result := make([]*wh.Wh, 0)
+	for _, w := range f.docs[t] {
+		if w.Visibility == wh.VisibilityPublic {
+			result = append(result, w)
+		}
+	}
+	return result, nil
 }
 
 func (f *editionWhDb) Retrieve(_ context.Context, t wh.WhType, _ []string, _ []string, filter wh.WhFilter) ([]*wh.Wh, error) {
 	result := make([]*wh.Wh, 0)
 	for _, w := range f.docs[t] {
+		if filter.ExcludePublic && w.Visibility == wh.VisibilityPublic {
+			continue
+		}
 		if len(filter.WhIds) > 0 && !slices.Contains(filter.WhIds, w.Id) {
 			continue
 		}
