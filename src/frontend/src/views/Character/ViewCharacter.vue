@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { provideEntryEdition } from "@/composables/entryInfo.ts";
 import { characterApi } from "@/services/wh/character/character.ts";
 import { CharacterFull } from "@/services/wh/character/characterFull.ts";
 import { authRequest } from "@/services/auth.ts";
@@ -13,6 +14,7 @@ const props = defineProps<{
 
 const character = ref<CharacterFull>();
 const apiError = ref("");
+provideEntryEdition(computed(() => character.value?.edition));
 
 try {
   character.value = await characterApi(authRequest).getElementForDisplay(props.id);

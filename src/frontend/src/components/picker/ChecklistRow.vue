@@ -5,6 +5,7 @@ import AppButton from "@/components/ui/AppButton.vue";
 import TextLink from "@/components/ui/TextLink.vue";
 import Edition4eBadge from "@/components/edition/Edition4eBadge.vue";
 import { ChecklistItem } from "./checklistItem.ts";
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
 
 // A row of a ChecklistPicker. Rows are components of their own, so a change to one item (e.g. a typed quantity) redraws
 // only its row, not the whole list.
@@ -58,7 +59,7 @@ function onNumberInput(id: string, event: Event) {
   >
     <span class="flex-1 min-w-0">
       <span class="block">
-        <TextLink v-if="routeName" :routeName="routeName" :params="{ id: item.linkId ?? item.id }">{{
+        <TextLink v-if="routeName" :routeName="routeName" :params="{ id: item.linkId ?? item.id }" noInfo>{{
           item.name
         }}</TextLink>
         <span v-else class="font-semibold">{{ item.name }}</span>
@@ -108,5 +109,6 @@ function onNumberInput(id: string, event: Event) {
         @change="emit('toggle', { id: item.id, selected: !item.selected })"
       />
     </span>
+    <EntryInfoButton :id="item.linkId ?? item.id" :routeName="routeName" class="shrink-0 self-start" />
   </component>
 </template>

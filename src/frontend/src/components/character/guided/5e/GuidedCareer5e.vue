@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TrappingNames from "../TrappingNames.vue";
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
 import { computed, ref } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import TextLink from "@/components/ui/TextLink.vue";
@@ -14,7 +16,7 @@ import {
   printStatusStanding,
   printStatusTier,
 } from "@/services/wh/content/career.ts";
-import { printCareerCoin, printCareerTrappingEntry } from "@/services/wh/content/careerTrapping.ts";
+import { printCareerCoin, printCareerTrapping } from "@/services/wh/content/careerTrapping.ts";
 import { careerBonusTrappings5e } from "@/services/wh/character/generation/5e/career5e.ts";
 import {
   canKeepCareerRoll,
@@ -177,17 +179,30 @@ const nameOf = (list: { id: string; name: string }[]) => (id: string) => list.fi
       <dt class="font-semibold">Characteristics</dt>
       <dd>{{ career.level1.attributes.map((x) => printAttributeName(x)).join(", ") }}</dd>
       <dt class="font-semibold">Skills</dt>
-      <dd>{{ [...career.level1.skills].map(nameOf(context.skills)).join(", ") }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="id in career.level1.skills" :key="id">
+          {{ nameOf(context.skills)(id) }} <EntryInfoButton :id="id" routeName="skill" />
+        </span>
+      </dd>
       <dt class="font-semibold">Talents</dt>
-      <dd>{{ [...career.level1.talents].map(nameOf(context.talents)).join(", ") }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="id in career.level1.talents" :key="id">
+          {{ nameOf(context.talents)(id) }} <EntryInfoButton :id="id" routeName="talent" />
+        </span>
+      </dd>
       <dt class="font-semibold">Trappings</dt>
       <dd>
-        {{
-          [
-            ...career.level1.trappings.map((x) => printCareerTrappingEntry(x, nameOf(context.items))),
-            ...career.level1.money.map((x) => `${x.number} ${printCareerCoin(x.coin)}`),
-          ].join("; ")
-        }}
+        <span v-for="(entry, index) in career.level1.trappings" :key="`entry-${index}`">
+          <template v-for="(option, o) in entry.options" :key="o">
+            {{ o > 0 ? " or " : "" }}
+            <TrappingNames
+              :items="option.map((x) => ({ id: x.id, text: printCareerTrapping(x, nameOf(context.items)(x.id)) }))"
+              separator=", "
+            />
+          </template>
+          {{ index < career.level1.trappings.length - 1 || career.level1.money.length > 0 ? "; " : "" }}
+        </span>
+        {{ career.level1.money.map((x) => `${x.number} ${printCareerCoin(x.coin)}`).join("; ") }}
         <span v-if="bonusTrappings > 0">
           · +{{ bonusTrappings }} {{ bonusTrappings === 1 ? "trapping" : "trappings" }} from level 2 (for keeping the
           roll)

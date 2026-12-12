@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
 import { computed, watch } from "vue";
 import FormCheckbox from "@/components/form/FormCheckbox.vue";
 import FormRadio from "@/components/form/FormRadio.vue";
-import { CareerCoin, printCareerCoin, printCareerTrapping } from "@/services/wh/content/careerTrapping.ts";
+import TrappingNames from "./TrappingNames.vue";
+import {
+  CareerCoin,
+  CareerTrapping,
+  printCareerCoin,
+  printCareerTrapping,
+} from "@/services/wh/content/careerTrapping.ts";
 import { printStatusStanding, printStatusTier } from "@/services/wh/content/career.ts";
 import { IdNumberValue, printItemWithValue } from "@/utils/idNumberValue.ts";
 import {
@@ -38,8 +45,13 @@ watch(
 );
 
 const itemName = (id: string) => props.context.items.find((x) => x.id === id)?.name ?? id;
-const printRolled = (list: IdNumberValue[]) =>
-  list.map((x) => `${x.number === 1 ? "" : `${x.number} × `}${printItemWithValue(itemName(x.id), x.value)}`).join(", ");
+const rolledNames = (list: IdNumberValue[]): { id: string; text: string }[] =>
+  list.map((x: IdNumberValue) => ({
+    id: x.id,
+    text: `${x.number === 1 ? "" : `${x.number} × `}${printItemWithValue(itemName(x.id), x.value)}`,
+  }));
+const optionNames = (option: CareerTrapping[]): { id: string; text: string }[] =>
+  option.map((x: CareerTrapping) => ({ id: x.id, text: printCareerTrapping(x, itemName(x.id)) }));
 const COINS: CareerCoin[] = ["brass", "silver", "gold"];
 const printCoins = (coins: [number, number, number]) =>
   coins
@@ -64,7 +76,7 @@ const coins = computed(() => (career.value === null ? null : guidedCoins(g.value
 
 // What an entry gives as rolled, once its option is taken; null before. For a choice, only when dice were rolled: the
 // option itself is already on screen.
-function classRolled(index: number): string | null {
+function classRolled(index: number): { id: string; text: string }[] | null {
   if (career.value === null) {
     return null;
   }
@@ -75,14 +87,15 @@ function classRolled(index: number): string | null {
   const key = classOptionKey(career.value.careerClass, index);
   const option = entry.options.length === 1 ? 0 : g.value.options[key];
   const rolled = g.value.rolledClass[`${key}:${option}`];
-  return rolled === undefined ? null : printRolled(rolled);
+  return rolled === undefined ? null : rolledNames(rolled);
 }
 
 // The class trappings without a choice, in one line of text, and the ones with a choice, one per line.
 const classFixed = computed(() =>
   tctx.value.classEntries
     .flatMap((entry, index) => (entry.options.length === 1 ? [classRolled(index)] : []))
-    .filter((x) => x !== null),
+    .filter((x) => x !== null)
+    .flat(),
 );
 const classChoices = computed(() =>
   tctx.value.classEntries.map((entry, index) => ({ entry, index })).filter((x) => x.entry.options.length > 1),
@@ -92,7 +105,8 @@ const classChoices = computed(() =>
 const careerFixed = computed(() =>
   (career.value?.level1.trappings ?? [])
     .flatMap((entry, index) => (entry.options.length === 1 ? [careerRolled(1, index)] : []))
-    .filter((x) => x !== null),
+    .filter((x) => x !== null)
+    .flat(),
 );
 const careerChoices = computed(() =>
   (career.value?.level1.trappings ?? [])
@@ -100,7 +114,7 @@ const careerChoices = computed(() =>
     .filter((x) => x.entry.options.length > 1),
 );
 
-function careerRolled(level: 1 | 2, index: number): string | null {
+function careerRolled(level: 1 | 2, index: number): { id: string; text: string }[] | null {
   if (career.value === null) {
     return null;
   }
@@ -115,7 +129,7 @@ function careerRolled(level: 1 | 2, index: number): string | null {
     return null;
   }
   const rolled = g.value.rolledCareer[`${key}:${option}`];
-  return rolled === undefined ? null : printRolled([...rolled.carried, ...rolled.stored]);
+  return rolled === undefined ? null : rolledNames([...rolled.carried, ...rolled.stored]);
 }
 </script>
 
@@ -123,7 +137,7 @@ function careerRolled(level: 1 | 2, index: number): string | null {
   <template v-if="career !== null">
     <section class="flex flex-col gap-2">
       <h4 class="text-lg font-semibold">Class trappings</h4>
-      <p v-if="classFixed.length > 0">{{ classFixed.join(", ") }}</p>
+      <p v-if="classFixed.length > 0"><TrappingNames :items="classFixed" separator=", " /></p>
       <ul v-if="classChoices.length > 0" class="flex flex-col gap-1">
         <li v-for="{ entry, index } in classChoices" :key="index">
           <fieldset class="flex flex-wrap gap-x-4">
@@ -135,16 +149,19 @@ function careerRolled(level: 1 | 2, index: number): string | null {
                 @change="setOption(classOptionKey(career.careerClass, index), o)"
               />
               {{ itemName(option) }}
+              <EntryInfoButton :id="option" routeName="item" />
             </label>
           </fieldset>
-          <div v-if="classRolled(index) !== null">{{ classRolled(index) }}</div>
+          <div v-if="classRolled(index) !== null">
+            <TrappingNames :items="classRolled(index) ?? []" separator=", " />
+          </div>
         </li>
       </ul>
     </section>
     <section class="flex flex-col gap-2 border-t border-neutral-300 pt-4 mt-2">
       <h4 class="text-lg font-semibold">Career trappings</h4>
       <p v-if="career.level1.trappings.length === 0">Your career has no trappings at its first level.</p>
-      <p v-if="careerFixed.length > 0">{{ careerFixed.join(", ") }}</p>
+      <p v-if="careerFixed.length > 0"><TrappingNames :items="careerFixed" separator=", " /></p>
       <ul v-if="careerChoices.length > 0" class="flex flex-col gap-1">
         <li v-for="{ index, entry } in careerChoices" :key="index">
           <fieldset class="flex flex-col gap-1">
@@ -155,10 +172,12 @@ function careerRolled(level: 1 | 2, index: number): string | null {
                 :checked="g.options[careerOptionKey(career, 1, index)] === o"
                 @change="setOption(careerOptionKey(career, 1, index), o)"
               />
-              {{ option.map((x) => printCareerTrapping(x, itemName(x.id))).join(", ") }}
+              <TrappingNames :items="optionNames(option)" separator=", " />
             </label>
           </fieldset>
-          <div v-if="careerRolled(1, index) !== null">{{ careerRolled(1, index) }}</div>
+          <div v-if="careerRolled(1, index) !== null">
+            <TrappingNames :items="careerRolled(1, index) ?? []" separator=", " />
+          </div>
         </li>
       </ul>
     </section>
@@ -178,11 +197,12 @@ function careerRolled(level: 1 | 2, index: number): string | null {
               "
               @change="toggleBonus(`${career.id}:entry:${index}`, $event)"
             />
-            {{
-              entry.options
-                .map((option) => option.map((x) => printCareerTrapping(x, itemName(x.id))).join(", "))
-                .join(" or ")
-            }}
+            <span>
+              <template v-for="(option, o) in entry.options" :key="o">
+                {{ o > 0 ? " or " : "" }}
+                <TrappingNames :items="optionNames(option)" separator=", " />
+              </template>
+            </span>
           </label>
           <fieldset
             v-if="entry.options.length > 1 && bonusTaken.includes(`${career.id}:entry:${index}`)"
@@ -195,14 +215,14 @@ function careerRolled(level: 1 | 2, index: number): string | null {
                 :checked="g.options[careerOptionKey(career, 2, index)] === o"
                 @change="setOption(careerOptionKey(career, 2, index), o)"
               />
-              {{ option.map((x) => printCareerTrapping(x, itemName(x.id))).join(", ") }}
+              <TrappingNames :items="optionNames(option)" separator=", " />
             </label>
           </fieldset>
           <div
             v-if="bonusTaken.includes(`${career.id}:entry:${index}`) && careerRolled(2, index) !== null"
             class="pl-7"
           >
-            {{ careerRolled(2, index) }}
+            <TrappingNames :items="careerRolled(2, index) ?? []" separator=", " />
           </div>
         </li>
         <li v-for="(money, index) in career.level2.money" :key="`money-${index}`">

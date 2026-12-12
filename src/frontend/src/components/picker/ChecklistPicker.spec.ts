@@ -82,12 +82,11 @@ describe("ChecklistPicker", () => {
     expect(wrapper.emitted("add")).toEqual([["b"], ["b"]]);
   });
 
-  test("a plain row has its checkbox at the end, the row is its label", () => {
+  test("a plain row is the label of its checkbox, not of the quick info button", () => {
     const wrapper = mountPicker({ items: [item("a", "Alpha")], routeName: "spell" });
     const row = wrapper.findComponent(ChecklistRow);
 
-    expect(row.element.tagName).toBe("LABEL");
-    expect(row.element.lastElementChild?.querySelector("input[type=checkbox]")).not.toBeNull();
+    expect(row.element instanceof HTMLLabelElement && row.element.control?.getAttribute("type")).toBe("checkbox");
   });
 
   test("filters by edition in the Filters panel when 4e content is offered", async () => {
