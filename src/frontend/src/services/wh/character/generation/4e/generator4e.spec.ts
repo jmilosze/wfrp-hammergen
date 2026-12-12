@@ -13,6 +13,7 @@ describe("generateCharacter4e", () => {
     talents: testTalents4e,
     items: [],
     generationProps: genProps4e,
+    starSign: false,
   };
 
   test("level 1 character", () => {
@@ -59,6 +60,18 @@ describe("generateCharacter4e", () => {
       expect(character.spentExp).toBe(0);
       expect(character.currentExp).toBe(50);
     }
+  });
+
+  test("a star sign is rolled and kept for 25 XP when asked", () => {
+    for (let i = 0; i < 20; ++i) {
+      const character = generateCharacter4e({ ...context, level: 1, starSign: true });
+      expect(["big-cross", "witchling-a", "witchling-b"]).toContain(character.starSign);
+      expect(character.currentExp).toBe(50 + 25);
+      if (character.starSign !== "big-cross") {
+        expect(character.talents[character.starSign === "witchling-a" ? "t4b" : "t4a"]).toBeGreaterThanOrEqual(1);
+      }
+    }
+    expect(generateCharacter4e({ ...context, level: 1 }).starSign).toBe("");
   });
 
   test("level 3 character", () => {

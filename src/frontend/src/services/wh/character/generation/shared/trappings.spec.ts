@@ -27,6 +27,7 @@ import { generateCoins5e } from "@/services/wh/character/generation/5e/wealth5e.
 describe("generateClassItems", () => {
   const dummyGenProps: GenerationProps = {
     careerTable: {},
+    starSigns: [],
     classItems: {
       0: {
         equipped: { item1: "1", item2: "2" },
@@ -77,6 +78,7 @@ describe("generateClassItems", () => {
 describe("populateClassItems", () => {
   const dummyGenProps: GenerationProps = {
     careerTable: {},
+    starSigns: [],
     classItems: {
       0: {
         equipped: { item1: "1", item2: "2" },

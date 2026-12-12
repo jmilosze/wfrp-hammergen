@@ -13,14 +13,14 @@ export function characterFullToCsv5e(characterFull: CharacterFull): string {
     csv += csvStr("Modifiers of 4e content are not taken into account: " + characterFull.ignored4eModifiers.join(", "));
     csv += ",,,,,,,,,,\n";
   }
-  csv += "Name,Species,Career,Class,Status,Career Advancement Tracker,,,,,\n";
+  csv += "Name,Species,Career,Class,Status,Career Advancement Tracker,Star Sign,,,,\n";
   csv += csvStr(characterFull.name) + ",";
   csv += csvStr(characterFull.species) + ",";
   const career = characterFull.currentCareer;
   csv += (career ? csvStr(`${career.name} (${career.levelName})`) : "") + ",";
   csv += (career ? csvStr(career.className) : "") + ",";
   csv += csvStr(characterFull.status + " " + characterFull.standing) + ",";
-  csv += characterFull.careerTicks + ",,,,,\n";
+  csv += characterFull.careerTicks + "," + csvStr(characterFull.starSign) + ",,,,\n";
 
   csv += "Past Careers,";
   csv += csvStr(characterFull.pastCareers.map((x) => x.name).join(", ")) + ",";

@@ -61,16 +61,27 @@ import { detailsNotes4e, GuidedDetails4e, guidedDetailsValid4e, newGuidedDetails
 import { fateResilience4e, speciesFateResilience4e } from "./fate4e.ts";
 import { careerBonusXp4e, CHARACTERISTICS_BONUS_XP_4E, speciesBonusXp4e } from "./experience4e.ts";
 import { generateCoins4e } from "./wealth4e.ts";
+import {
+  addStarSignTalent,
+  GuidedStarSign,
+  guidedStarSignChoice,
+  guidedStarSignKept,
+  newGuidedStarSign,
+  STAR_SIGN_BONUS_XP_4E,
+  StarSignChoice,
+} from "@/services/wh/character/starSign.ts";
 
 export type GuidedStep4e =
-  "species" | "career" | "attributes" | "skills" | "talents" | "trappings" | "details" | "summary";
+  "species" | "career" | "attributes" | "starSign" | "skills" | "talents" | "trappings" | "details" | "summary";
 
-// The book's steps (pp. 24–42), with its step 4 split into skills and talents, and its steps 6–8 (detail, party,
-// bringing the character to life) in one.
+// The book's steps (pp. 24–42), with the optional star sign after the characteristics (Archives of the Empire II,
+// p. 39), its step 4 split into skills and talents, and its steps 6–8 (detail, party, bringing the character to life)
+// in one.
 export const GUIDED_STEPS_4E: { id: GuidedStep4e; title: string }[] = [
   { id: "species", title: "Species" },
   { id: "career", title: "Class and career" },
   { id: "attributes", title: "Attributes" },
+  { id: "starSign", title: "Star sign" },
   { id: "skills", title: "Skills" },
   { id: "talents", title: "Talents" },
   { id: "trappings", title: "Trappings and wealth" },
@@ -97,6 +108,7 @@ export interface GuidedState4e {
   careerRolls: CareerRoll[];
   career: CareerPick | null;
   attributes: GuidedAttributes4e;
+  starSign: GuidedStarSign;
   skills: GuidedSkills4e;
   talents: GuidedTalents;
   trappings: GuidedTrappings;
@@ -112,6 +124,7 @@ export function newGuidedState4e(): GuidedState4e {
     careerRolls: [],
     career: null,
     attributes: newGuidedAttributes4e(),
+    starSign: newGuidedStarSign(),
     skills: newGuidedSkills4e(),
     talents: newGuidedTalents(),
     trappings: newGuidedTrappings(),
@@ -190,18 +203,30 @@ export function guidedTrappingsContext4e(state: GuidedState4e, context: GuidedCo
   };
 }
 
-// The bonus XP earned so far for keeping random results: the species, the career and the characteristics.
-export function guidedBonusXp4e(state: GuidedState4e): { species: number; career: number; attributes: number } {
+// The bonus XP earned so far for keeping random results: the species, the career, the characteristics and the star
+// sign.
+export function guidedBonusXp4e(state: GuidedState4e): {
+  species: number;
+  career: number;
+  attributes: number;
+  starSign: number;
+} {
   return {
     species: state.species === null ? 0 : speciesBonusXp4e(state.speciesRolls, state.species),
     career: state.career === null ? 0 : careerBonusXp4e(state.careerRolls, state.career),
     attributes: state.attributes.method === null ? 0 : CHARACTERISTICS_BONUS_XP_4E[state.attributes.method],
+    starSign: guidedStarSignKept(state.starSign) ? STAR_SIGN_BONUS_XP_4E : 0,
   };
 }
 
 function totalBonusXp(state: GuidedState4e): number {
   const xp = guidedBonusXp4e(state);
-  return xp.species + xp.career + xp.attributes;
+  return xp.species + xp.career + xp.attributes + xp.starSign;
+}
+
+// The star sign taken, with its talent's specialisation; null until it is settled.
+export function guidedStarSign4e(state: GuidedState4e, context: GuidedContext4e): StarSignChoice | null {
+  return guidedStarSignChoice(state.starSign, context.generationProps.starSigns, resolveEntityGroups(context.talents));
 }
 
 // completeChoices4e gives the choices once every one is made, null before.
@@ -210,10 +235,12 @@ export function completeChoices4e(state: GuidedState4e, context: GuidedContext4e
   const career = guidedCareer4e(state, context);
   const attributeRolls = characteristicRolls(state.attributes);
   const trappings = guidedTrappings(state.trappings, guidedTrappingsContext4e(state, context));
+  const starSign = guidedStarSign4e(state, context);
   if (
     species === null ||
     career === null ||
     attributeRolls === null ||
+    starSign === null ||
     state.attributes.extraFate === null ||
     !guidedStepDone4e("attributes", state, context) ||
     !guidedStepDone4e("skills", state, context) ||
@@ -236,6 +263,7 @@ export function completeChoices4e(state: GuidedState4e, context: GuidedContext4e
     careerSkillAdvances: state.skills.advances,
     speciesTalents: guidedSpeciesTalents(speciesTalentRows(state.talents, guidedTalentsContext4e(state, context))),
     careerTalent: state.talents.career,
+    starSign,
     ...trappings,
     bonusXp: totalBonusXp(state),
   };
@@ -253,6 +281,8 @@ export function guidedStepDone4e(step: GuidedStep4e, state: GuidedState4e, conte
         guidedSpecies4e(state) !== null &&
         guidedAttributesValid4e(state.attributes, guidedLevel1Attributes4e(state, context), guidedExtraPoints4e(state))
       );
+    case "starSign":
+      return guidedStarSign4e(state, context) !== null;
     case "skills":
       return (
         guidedCareer4e(state, context) !== null &&
@@ -334,9 +364,9 @@ export function guidedStarted4e(state: GuidedState4e): boolean {
   return state.speciesRolls.length > 0 || state.species !== null;
 }
 
-// The character so far, for the preview: species, characteristics with their Advances, talents (their modifiers
-// count, e.g. Hardy for Wounds) and Fate and Resilience, with the Extra Points once they are placed; null until the
-// species is settled.
+// The character so far, for the preview: species, characteristics with their Advances and star sign, talents (their
+// modifiers count, e.g. Hardy for Wounds) and Fate and Resilience, with the Extra Points once they are placed; null
+// until the species is settled.
 export function guidedPreview4e(state: GuidedState4e, context: GuidedContext4e): Character | null {
   const species = guidedSpecies4e(state);
   if (species === null) {
@@ -349,6 +379,10 @@ export function guidedPreview4e(state: GuidedState4e, context: GuidedContext4e):
   if (state.talents.career !== null) {
     talents[state.talents.career] = (talents[state.talents.career] ?? 0) + 1;
   }
+  const starSign = guidedStarSign4e(state, context);
+  if (starSign !== null) {
+    addStarSignTalent(talents, starSign);
+  }
   const rolls = characteristicRolls(state.attributes);
   const base = speciesFateResilience4e(species);
   const { fate, resilience } =
@@ -359,11 +393,13 @@ export function guidedPreview4e(state: GuidedState4e, context: GuidedContext4e):
     attributeRolls: rolls ?? zeroAttributes(),
     attributeAdvances: state.attributes.advances,
     talents: talents,
+    starSign: starSign?.starSign ?? "",
     fate: fate,
     fortune: fate,
     resilience: resilience,
     resolve: resilience,
   });
   character.hydrateTalentModifiers(context.talents);
+  character.hydrateStarSignModifiers(context.generationProps.starSigns);
   return character;
 }

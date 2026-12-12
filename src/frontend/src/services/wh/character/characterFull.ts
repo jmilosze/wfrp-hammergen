@@ -50,6 +50,7 @@ import { TraitApiData } from "@/services/wh/content/trait.ts";
 import { RuneApiData } from "@/services/wh/content/rune.ts";
 import { printWithValue } from "@/utils/idValue.ts";
 import { getEncumbrance } from "./encumbrance.ts";
+import { starSignName } from "./starSign.ts";
 
 export interface ItemFullApiData {
   name: string;
@@ -104,6 +105,8 @@ export interface CharacterFullApiData {
   currentExp: number;
   careerTicks: number;
   allow4e: boolean;
+  // Null when the character has none (or the Star Sign Table no longer has it).
+  starSign: { id: string; name: string; outcomeName: string; attributes: Attributes } | null;
   sin: number;
   corruption: number;
   status: StatusTier;
@@ -219,6 +222,8 @@ export interface CharacterFull {
   description: string;
   notes: string;
   species: string;
+  // The star sign's name; empty for none.
+  starSign: string;
   size: string;
   fate: number;
   fortune: number;
@@ -241,6 +246,7 @@ export interface CharacterFull {
 
   baseAttributes: Attributes;
   attributeAdvances: Attributes;
+  // Talents, traits, mutations and the star sign.
   otherAttributes: Attributes;
   attributes: Attributes;
 
@@ -310,7 +316,13 @@ export function apiResponseToCharacterFull(
     zeroAttributes(),
   );
 
-  const otherAttributes = sumAttributes(mutationAttributes, traitAttributes, talentAttributes);
+  const starSign = fullCharacterApi.object.starSign;
+  const otherAttributes = sumAttributes(
+    mutationAttributes,
+    traitAttributes,
+    talentAttributes,
+    starSign?.attributes ?? zeroAttributes(),
+  );
 
   const attributes = sumAttributes(
     fullCharacterApi.object.baseAttributes,
@@ -370,6 +382,7 @@ export function apiResponseToCharacterFull(
     description: fullCharacterApi.object.description,
     notes: fullCharacterApi.object.notes,
     species: printSpeciesWithRegion(fullCharacterApi.object.species),
+    starSign: starSign === null ? "" : starSignName(starSign.name, starSign.outcomeName),
     size: printSize(size),
     fate: fullCharacterApi.object.fate,
     fortune: fullCharacterApi.object.fortune,

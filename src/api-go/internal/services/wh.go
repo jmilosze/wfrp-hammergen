@@ -363,12 +363,14 @@ func retrieveFullCharactersOfEdition(ctx context.Context, whService *WhService, 
 	allTraitIds := make([]string, 0)
 	allSkillIds := make([]string, 0)
 	allow4e := false
+	hasStarSign := false
 	for _, v := range characters {
 		character, ok := v.Object.(*wh.Character)
 		if !ok {
 			return nil, fmt.Errorf("failed to cast object to character")
 		}
 		allow4e = allow4e || (character.Edition == wh.Edition5e && character.Allow4e)
+		hasStarSign = hasStarSign || character.StarSign != ""
 		allSkillIds = deduplicate(allSkillIds, idNumbersToIds(character.Skills))
 		allItemIds = deduplicate(allItemIds, idNumberValuesToIds(character.EquippedItems), idNumberValuesToIds(character.CarriedItems), idNumberValuesToIds(character.StoredItems))
 		allTalentIds = deduplicate(allTalentIds, idNumbersToIds(character.Talents))
@@ -436,6 +438,15 @@ func retrieveFullCharactersOfEdition(ctx context.Context, whService *WhService, 
 		}
 	}
 
+	var starSigns []*wh.GenStarSign
+	if hasStarSign {
+		var err error
+		starSigns, err = whService.WhDbService.RetrieveStarSigns(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get star signs: %w", err)
+		}
+	}
+
 	fullCharacters := make([]*wh.Wh, 0)
 	for _, v := range characters {
 		character, ok := v.Object.(*wh.Character)
@@ -444,7 +455,7 @@ func retrieveFullCharactersOfEdition(ctx context.Context, whService *WhService, 
 		}
 		fullCharacter := v.CopyHeaders()
 		var err error
-		fullCharacter.Object, err = character.ToFull(components[wh.WhTypeItem].wh, components[wh.WhTypeSkill].wh, components[wh.WhTypeTalent].wh, components[wh.WhTypeMutation].wh, components[wh.WhTypeSpell].wh, components[wh.WhTypePrayer].wh, components[wh.WhTypeTrait].wh, components[wh.WhTypeCareer].wh)
+		fullCharacter.Object, err = character.ToFull(components[wh.WhTypeItem].wh, components[wh.WhTypeSkill].wh, components[wh.WhTypeTalent].wh, components[wh.WhTypeMutation].wh, components[wh.WhTypeSpell].wh, components[wh.WhTypePrayer].wh, components[wh.WhTypeTrait].wh, components[wh.WhTypeCareer].wh, starSigns)
 		if err != nil {
 			return nil, fmt.Errorf("failed convert wh-character to full character: %w", err)
 		}
@@ -474,6 +485,13 @@ func (s *WhService) GetGenerationProps(ctx context.Context, e wh.Edition) (*wh.G
 	generationPropsMap, err := s.WhDbService.RetrieveGenerationProps(ctx, e)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get generationProps: %w", err)
+	}
+
+	if e == wh.Edition5e {
+		generationPropsMap.StarSigns, err = s.WhDbService.RetrieveStarSigns(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get star signs: %w", err)
+		}
 	}
 
 	return generationPropsMap, nil

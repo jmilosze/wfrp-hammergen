@@ -594,6 +594,7 @@ describe("resolveAvailableTalents", () => {
 describe("populateSpeciesTalents", () => {
   const dummyGenProps: GenerationProps = {
     careerTable: {},
+    starSigns: [],
     classItems: {
       0: {
         equipped: { item1: "1", item2: "2" },

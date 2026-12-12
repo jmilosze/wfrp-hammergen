@@ -373,6 +373,22 @@ func (s *WhDbService) RetrieveGenerationProps(ctx context.Context, e warhammer.E
 	return &genProps, nil
 }
 
+func (s *WhDbService) RetrieveStarSigns(ctx context.Context) ([]*warhammer.GenStarSign, error) {
+	filter := bson.M{"name": warhammer.GenPropsName(warhammer.Edition4e)}
+	opts := options.FindOne().SetProjection(bson.M{"starsigns": 1})
+	var genProps warhammer.GenProps
+
+	err := s.Collections[warhammer.WhTypeOther].FindOne(ctx, filter, opts).Decode(&genProps)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, fmt.Errorf("generationProps not found in db: %w", d.ErrNotFound)
+		}
+		return nil, fmt.Errorf("failed to get star signs from db: %w", err)
+	}
+
+	return genProps.StarSigns, nil
+}
+
 func (s *WhDbService) CreateGenerationProps(ctx context.Context, gp *warhammer.GenProps) (*warhammer.GenProps, error) {
 	_, err := s.Collections[warhammer.WhTypeOther].InsertOne(ctx, gp)
 	if err != nil {

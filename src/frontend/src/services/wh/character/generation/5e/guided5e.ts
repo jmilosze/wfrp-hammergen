@@ -62,16 +62,26 @@ import {
 } from "@/services/wh/character/generation/shared/trappings.ts";
 import { generateCoins5e } from "./wealth5e.ts";
 import { detailsNotes5e, GuidedDetails5e, guidedDetailsValid5e, newGuidedDetails5e } from "./details5e.ts";
+import {
+  addStarSignTalent,
+  GuidedStarSign,
+  guidedStarSignChoice,
+  newGuidedStarSign,
+  NO_STAR_SIGN,
+  StarSignChoice,
+} from "@/services/wh/character/starSign.ts";
 
 export type GuidedStep5e =
-  "species" | "career" | "characteristics" | "skills" | "talents" | "trappings" | "details" | "summary";
+  "species" | "career" | "characteristics" | "starSign" | "skills" | "talents" | "trappings" | "details" | "summary";
 
 // The book's steps (pp. 22–42), with its step 5 split into talents, trappings and details, and the species skills and
-// talents next to the career ones.
+// talents next to the career ones. The star sign, a 4e option (Archives of the Empire II, p. 39), is a step only while
+// the creation allows 4e content (guidedSteps5e).
 export const GUIDED_STEPS_5E: { id: GuidedStep5e; title: string }[] = [
   { id: "species", title: "Species" },
   { id: "career", title: "Class and career" },
   { id: "characteristics", title: "Characteristics" },
+  { id: "starSign", title: "Star sign" },
   { id: "skills", title: "Skills" },
   { id: "talents", title: "Talents" },
   { id: "trappings", title: "Trappings and wealth" },
@@ -106,6 +116,8 @@ export interface GuidedState5e {
   careerRolls: CareerRoll[];
   career: CareerPick | null;
   characteristics: GuidedCharacteristics5e;
+  // Used only while the creation allows 4e content.
+  starSign: GuidedStarSign;
   skills: GuidedSkills5e;
   talents: GuidedTalents;
   trappings: GuidedTrappings;
@@ -122,11 +134,24 @@ export function newGuidedState5e(): GuidedState5e {
     careerRolls: [],
     career: null,
     characteristics: newGuidedCharacteristics5e(),
+    starSign: newGuidedStarSign(),
     skills: newGuidedSkills5e(),
     talents: newGuidedTalents(),
     trappings: newGuidedTrappings(),
     details: newGuidedDetails5e(),
   };
+}
+
+// The steps of the creation: the star sign only while it allows 4e content.
+export function guidedSteps5e(state: GuidedState5e): { id: GuidedStep5e; title: string }[] {
+  return GUIDED_STEPS_5E.filter((x) => x.id !== "starSign" || state.allow4e);
+}
+
+// The star sign taken, with its talent's specialisation (none without 4e content); null until it is settled.
+export function guidedStarSign5e(state: GuidedState5e, context: GuidedContext5e): StarSignChoice | null {
+  return state.allow4e
+    ? guidedStarSignChoice(state.starSign, context.generationProps.starSigns, context.talentGroupMap)
+    : NO_STAR_SIGN;
 }
 
 export function guidedSpecies5e(state: GuidedState5e): SpeciesWithRegion | null {
@@ -216,7 +241,9 @@ export function completeChoices5e(state: GuidedState5e, context: GuidedContext5e
   const attributeRolls = characteristicRolls(state.characteristics);
   const trappingsContext = guidedTrappingsContext5e(state, context);
   const trappings = guidedTrappings(state.trappings, trappingsContext);
+  const starSign = guidedStarSign5e(state, context);
   if (
+    starSign === null ||
     state.species === null ||
     species === null ||
     career === null ||
@@ -241,6 +268,7 @@ export function completeChoices5e(state: GuidedState5e, context: GuidedContext5e
     careerSkillAdvances: state.skills.advances,
     speciesTalents: guidedSpeciesTalents(speciesTalentRows(state.talents, guidedTalentsContext5e(state, context))),
     careerTalent: state.talents.career,
+    starSign,
     ...trappings,
     // One tick for each level 2 trapping taken (p. 36).
     bonusTicks: trappingsContext.bonusTrappings,
@@ -259,6 +287,8 @@ export function guidedStepDone5e(step: GuidedStep5e, state: GuidedState5e, conte
       return guidedCareer5e(state, context) !== null;
     case "characteristics":
       return characteristicsValid5e(state.characteristics, level1Attributes(state, context));
+    case "starSign":
+      return guidedStarSign5e(state, context) !== null;
     case "skills":
       return (
         guidedCareer5e(state, context) !== null &&
@@ -337,8 +367,8 @@ export function guidedStarted5e(state: GuidedState5e): boolean {
   return state.speciesRolls.length > 0 || state.species !== null;
 }
 
-// The character so far, for the preview: species, characteristics, talents (their modifiers count, e.g. Hardy for
-// Wounds) and Fate and Fortune with the bonuses earned so far; null until the species is settled.
+// The character so far, for the preview: species, characteristics and star sign, talents (their modifiers count, e.g.
+// Hardy for Wounds) and Fate and Fortune with the bonuses earned so far; null until the species is settled.
 export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e): Character | null {
   const species = guidedSpecies5e(state);
   if (state.species === null || species === null) {
@@ -351,6 +381,10 @@ export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e):
   if (state.talents.career !== null) {
     talents[state.talents.career] = (talents[state.talents.career] ?? 0) + 1;
   }
+  const starSign = guidedStarSign5e(state, context);
+  if (starSign !== null) {
+    addStarSignTalent(talents, starSign);
+  }
   const rolls = characteristicRolls(state.characteristics);
   const { fate, fortune } = getFateFortune5e(species);
   const character = new Character({
@@ -358,9 +392,11 @@ export function guidedPreview5e(state: GuidedState5e, context: GuidedContext5e):
     species: species,
     attributeRolls: rolls === null ? zeroAttributes() : sumAttributes(rolls, state.characteristics.points),
     talents: talents,
+    starSign: starSign?.starSign ?? "",
     fate: fate + fickleFateBonus5e(state),
     fortune: fortune + speciesFortuneBonus5e(state.speciesRolls, state.species),
   });
   character.hydrateTalentModifiers(context.modifierTalents);
+  character.hydrateStarSignModifiers(context.generationProps.starSigns);
   return character;
 }

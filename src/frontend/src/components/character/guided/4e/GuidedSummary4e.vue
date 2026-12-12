@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { printSpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { printCareerCoin } from "@/services/wh/content/careerTrapping.ts";
 import { printItemWithValue } from "@/utils/idNumberValue.ts";
+import { printStarSign } from "@/services/wh/character/starSign.ts";
 import { buildCharacter4e } from "@/services/wh/character/generation/4e/creation4e.ts";
 import {
   completeChoices4e,
@@ -23,6 +24,7 @@ const character = computed(() => {
   // The talents' modifiers (Hardy, size) count towards Movement and Wounds.
   const built = buildCharacter4e(choices.value);
   built.hydrateTalentModifiers(props.context.talents);
+  built.hydrateStarSignModifiers(props.context.generationProps.starSigns);
   return built;
 });
 
@@ -60,6 +62,7 @@ const bonuses = computed(() => {
     xp.species > 0 ? `+${xp.species} XP for keeping your species roll` : "",
     xp.career > 0 ? `+${xp.career} XP for keeping a career roll` : "",
     xp.attributes > 0 ? `+${xp.attributes} XP for your characteristic rolls` : "",
+    xp.starSign > 0 ? `+${xp.starSign} XP for keeping your star sign roll` : "",
   ].filter((x) => x !== "");
 });
 </script>
@@ -70,6 +73,10 @@ const bonuses = computed(() => {
     <p>This is the character Finish puts on the sheet. You can still change anything there before you save.</p>
     <div class="font-semibold">{{ character.name }}</div>
     <div>{{ printSpeciesWithRegion(character.species) }}, {{ choices?.career.name }}</div>
+    <div v-if="character.starSign !== ''">
+      <span class="font-semibold">Star sign:</span>
+      {{ printStarSign(context.generationProps.starSigns, character.starSign) }}
+    </div>
     <div>
       Fate {{ character.fate }} · Resilience {{ character.resilience }} · Movement {{ character.getMovement() }} ·
       Wounds {{ character.getWounds() }}

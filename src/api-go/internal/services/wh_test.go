@@ -283,6 +283,34 @@ func TestCharacterAllow4eOnlyIn5e(t *testing.T) {
 	}
 }
 
+func TestCharacterStarSignIn5eNeedsAllow4e(t *testing.T) {
+	s := newTestWhService(t, &fakeWhDb{})
+
+	for name, tc := range map[string]struct {
+		edition wh.Edition
+		allow4e bool
+		wantErr bool
+	}{
+		"4e":              {wh.Edition4e, false, false},
+		"5e with allow4e": {wh.Edition5e, true, false},
+		"5e":              {wh.Edition5e, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			character := newMockCharacter(tc.edition)
+			character.Species = wh.CharacterSpeciesHumanReikland
+			character.Allow4e = tc.allow4e
+			character.StarSign = "the-drummer"
+			_, err := s.Create(context.Background(), wh.WhTypeCharacter, &wh.Wh{Object: character}, &auth.Claims{Id: "user1"})
+			if tc.wantErr && (!errors.Is(err, domain.ErrInvalidArguments) || !strings.Contains(err.Error(), "starSign")) {
+				t.Errorf("expected starSign error, got %v", err)
+			}
+			if !tc.wantErr && err != nil {
+				t.Errorf("expected no error, got %v", err)
+			}
+		})
+	}
+}
+
 func TestUpdateCharacterAllow4eCannotBeTurnedOff(t *testing.T) {
 	newCharacter := func(allow4e bool) *wh.Character {
 		character := newMockCharacter(wh.Edition5e)
@@ -314,10 +342,16 @@ func TestUpdateCharacterAllow4eCannotBeTurnedOff(t *testing.T) {
 	}
 }
 
-// editionWhDb returns the documents of a type that match the filter's ids and edition (characters by id only).
+// editionWhDb returns the documents of a type that match the filter's ids and edition (characters by id only), and
+// its star signs.
 type editionWhDb struct {
 	wh.WhDbService
-	docs map[wh.WhType][]*wh.Wh
+	docs      map[wh.WhType][]*wh.Wh
+	starSigns []*wh.GenStarSign
+}
+
+func (f *editionWhDb) RetrieveStarSigns(_ context.Context) ([]*wh.GenStarSign, error) {
+	return f.starSigns, nil
 }
 
 func (f *editionWhDb) Retrieve(_ context.Context, t wh.WhType, _ []string, _ []string, filter wh.WhFilter) ([]*wh.Wh, error) {
@@ -420,6 +454,46 @@ func TestFullCharactersResolvedInOwnEdition(t *testing.T) {
 		full := result[i].Object.(*wh.CharacterFull)
 		if result[i].Id != want.id || full.Edition != want.edition || len(full.Talents) != want.talents {
 			t.Errorf("result %d: expected %s (%s) with %d talents, got %s (%s) with %d", i, want.id, want.edition, want.talents, result[i].Id, full.Edition, len(full.Talents))
+		}
+	}
+}
+
+func TestFullCharacterResolvesStarSign(t *testing.T) {
+	newCharacter := func(starSign string) *wh.Character {
+		character := newMockCharacter(wh.Edition4e)
+		character.StarSign = starSign
+		character.Skills, character.Talents, character.EquippedItems, character.CarriedItems, character.StoredItems = nil, nil, nil, nil, nil
+		character.Spells, character.Prayers, character.Traits, character.Mutations = nil, nil, nil, nil
+		character.CareerPath, character.Career = nil, nil
+		character.Init()
+		return character
+	}
+	db := &editionWhDb{
+		docs: map[wh.WhType][]*wh.Wh{
+			wh.WhTypeCharacter: {
+				{Id: "witchling", Object: newCharacter("witchling-star-witch")},
+				{Id: "none", Object: newCharacter("")},
+				{Id: "missing", Object: newCharacter("no-such-sign")},
+			},
+		},
+		starSigns: []*wh.GenStarSign{{Name: "The Witchling Star", MinRoll: 96, MaxRoll: 101, Outcomes: []*wh.GenStarSignOutcome{
+			{Id: "witchling-star-witch", Name: "Witch!", MinRoll: 10, MaxRoll: 11, Attributes: wh.Attributes{S: -5}, Talent: "talent1"},
+		}}},
+	}
+
+	s := newTestWhService(t, db)
+	result, err := s.Get(context.Background(), wh.WhTypeCharacter, &auth.Claims{Id: "user1"}, true, false, wh.WhFilter{})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	want := &wh.CharacterStarSign{Id: "witchling-star-witch", Name: "The Witchling Star", OutcomeName: "Witch!", Attributes: wh.Attributes{S: -5}}
+	if got := result[0].Object.(*wh.CharacterFull).StarSign; !reflect.DeepEqual(got, want) {
+		t.Errorf("witchling: expected %v, got %v", want, got)
+	}
+	for _, i := range []int{1, 2} {
+		if got := result[i].Object.(*wh.CharacterFull).StarSign; got != nil {
+			t.Errorf("%s: expected no star sign, got %v", result[i].Id, got)
 		}
 	}
 }

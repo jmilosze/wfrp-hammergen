@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { printSpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { printCareerCoin } from "@/services/wh/content/careerTrapping.ts";
 import { printItemWithValue } from "@/utils/idNumberValue.ts";
+import { printStarSign } from "@/services/wh/character/starSign.ts";
 import { buildCharacter5e } from "@/services/wh/character/generation/5e/creation5e.ts";
 import { completeChoices5e, GuidedContext5e, GuidedState5e } from "@/services/wh/character/generation/5e/guided5e.ts";
 
@@ -18,6 +19,7 @@ const character = computed(() => {
   // The talents' modifiers (Hardy, size) count towards Movement and Wounds.
   const built = buildCharacter5e(choices.value);
   built.hydrateTalentModifiers(props.context.modifierTalents);
+  built.hydrateStarSignModifiers(props.context.generationProps.starSigns);
   return built;
 });
 
@@ -69,6 +71,10 @@ const bonuses = computed(() => {
     <p>This is the character Finish puts on the sheet. You can still change anything there before you save.</p>
     <div class="font-semibold">{{ character.name }}</div>
     <div>{{ printSpeciesWithRegion(character.species) }}, {{ choices?.career.name }}</div>
+    <div v-if="character.starSign !== ''">
+      <span class="font-semibold">Star sign:</span>
+      {{ printStarSign(context.generationProps.starSigns, character.starSign) }}
+    </div>
     <div>
       Fate {{ character.fate }} · Fortune {{ character.fortune }} · Movement {{ character.getMovement() }} · Wounds
       {{ character.getWounds() }}
