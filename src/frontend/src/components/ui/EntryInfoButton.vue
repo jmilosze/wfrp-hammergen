@@ -2,19 +2,18 @@
 import { computed, ComputedRef } from "vue";
 import { Icon } from "@iconify/vue";
 import type { RouteName } from "@/router.ts";
-import { asEntryRoute, EntryRoute, useEntryEdition, useEntryInfo } from "@/composables/entryInfo.ts";
-import type { Edition } from "@/services/wh/core/edition.ts";
+import { asEntryRoute, EntryRoute, useOpenEntry } from "@/composables/entryInfo.ts";
 
-// A small question mark that opens a popup about a content entry. Renders nothing for other routes or without an id.
+// A small question mark that opens a popup about a content entry, for names that already do something when clicked
+// (see EntryInfoName). Renders nothing for other routes or without an id.
 const props = defineProps<{ routeName?: RouteName; id?: string }>();
 
 const route: ComputedRef<EntryRoute | undefined> = computed(() => asEntryRoute(props.routeName));
-const edition: ComputedRef<Edition> = useEntryEdition();
-const { openEntry } = useEntryInfo();
+const openEntry = useOpenEntry();
 
 function open(): void {
   if (route.value !== undefined && props.id) {
-    openEntry.value = { routeName: route.value, id: props.id, edition: edition.value };
+    openEntry(route.value, props.id);
   }
 }
 </script>

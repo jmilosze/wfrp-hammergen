@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TrappingNames from "../TrappingNames.vue";
-import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed, ref } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import TextLink from "@/components/ui/TextLink.vue";
@@ -181,13 +181,13 @@ const nameOf = (list: { id: string; name: string }[]) => (id: string) => list.fi
       <dt class="font-semibold">Skills</dt>
       <dd class="flex flex-wrap gap-x-3">
         <span v-for="id in career.level1.skills" :key="id">
-          {{ nameOf(context.skills)(id) }} <EntryInfoButton :id="id" routeName="skill" />
+          <EntryInfoName :id="id" routeName="skill">{{ nameOf(context.skills)(id) }}</EntryInfoName>
         </span>
       </dd>
       <dt class="font-semibold">Talents</dt>
       <dd class="flex flex-wrap gap-x-3">
         <span v-for="id in career.level1.talents" :key="id">
-          {{ nameOf(context.talents)(id) }} <EntryInfoButton :id="id" routeName="talent" />
+          <EntryInfoName :id="id" routeName="talent">{{ nameOf(context.talents)(id) }}</EntryInfoName>
         </span>
       </dd>
       <dt class="font-semibold">Trappings</dt>
@@ -200,7 +200,7 @@ const nameOf = (list: { id: string; name: string }[]) => (id: string) => list.fi
               separator=", "
             />
           </template>
-          {{ index < career.level1.trappings.length - 1 || career.level1.money.length > 0 ? "; " : "" }}
+          <span v-if="index < career.level1.trappings.length - 1 || career.level1.money.length > 0">;</span>
         </span>
         {{ career.level1.money.map((x) => `${x.number} ${printCareerCoin(x.coin)}`).join("; ") }}
         <span v-if="bonusTrappings > 0">

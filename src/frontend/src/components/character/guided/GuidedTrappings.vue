@@ -172,7 +172,7 @@ function careerRolled(level: 1 | 2, index: number): { id: string; text: string }
                 :checked="g.options[careerOptionKey(career, 1, index)] === o"
                 @change="setOption(careerOptionKey(career, 1, index), o)"
               />
-              <TrappingNames :items="optionNames(option)" separator=", " />
+              <TrappingNames :items="optionNames(option)" separator=", " choice />
             </label>
           </fieldset>
           <div v-if="careerRolled(1, index) !== null">
@@ -200,7 +200,7 @@ function careerRolled(level: 1 | 2, index: number): { id: string; text: string }
             <span>
               <template v-for="(option, o) in entry.options" :key="o">
                 {{ o > 0 ? " or " : "" }}
-                <TrappingNames :items="optionNames(option)" separator=", " />
+                <TrappingNames :items="optionNames(option)" separator=", " choice />
               </template>
             </span>
           </label>
@@ -215,7 +215,7 @@ function careerRolled(level: 1 | 2, index: number): { id: string; text: string }
                 :checked="g.options[careerOptionKey(career, 2, index)] === o"
                 @change="setOption(careerOptionKey(career, 2, index), o)"
               />
-              <TrappingNames :items="optionNames(option)" separator=", " />
+              <TrappingNames :items="optionNames(option)" separator=", " choice />
             </label>
           </fieldset>
           <div

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed } from "vue";
 import IconButton from "@/components/ui/IconButton.vue";
 import { getAttributeValue } from "@/services/wh/core/attributes.ts";
@@ -154,7 +154,7 @@ function canAdd(skill: string): boolean {
           <option :value="5" :disabled="!canTake(entry, 5)">+5</option>
           <option :value="3" :disabled="!canTake(entry, 3)">+3</option>
         </select>
-        <span>{{ nameOf(entry) }} <EntryInfoButton :id="g.species[entry]?.skill || entry" routeName="skill" /></span>
+        <EntryInfoName :id="g.species[entry]?.skill || entry" routeName="skill">{{ nameOf(entry) }}</EntryInfoName>
         <select
           v-if="isGroup(entry) && entry in g.species"
           class="max-w-full rounded border border-neutral-300 bg-editable px-1 py-0.5"
@@ -194,7 +194,7 @@ function canAdd(skill: string): boolean {
             <tr v-for="row in careerRows" :key="row.id" class="border-b border-neutral-200">
               <td class="py-1 pr-1.5 break-words">
                 <div v-if="isGroup(row.id)" class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>{{ nameOf(row.id) }} <EntryInfoButton :id="row.skill ?? row.id" routeName="skill" /></span>
+                  <EntryInfoName :id="row.skill ?? row.id" routeName="skill">{{ nameOf(row.id) }}</EntryInfoName>
                   <select
                     class="min-w-24 flex-1 rounded border border-neutral-300 bg-editable px-1 py-0.5"
                     :value="row.skill ?? ''"
@@ -207,7 +207,7 @@ function canAdd(skill: string): boolean {
                     </option>
                   </select>
                 </div>
-                <template v-else>{{ nameOf(row.id) }} <EntryInfoButton :id="row.id" routeName="skill" /></template>
+                <EntryInfoName v-else :id="row.id" routeName="skill">{{ nameOf(row.id) }}</EntryInfoName>
               </td>
               <td class="py-1 px-1.5">
                 <span v-if="row.skill !== null" class="flex items-center justify-center gap-1">

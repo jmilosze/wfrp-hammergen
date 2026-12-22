@@ -48,3 +48,10 @@ export function useEntryEdition(): ComputedRef<Edition> {
   const provided: Ref<Edition | undefined> | null = inject(ENTRY_EDITION, null);
   return computed((): Edition => provided?.value ?? edition.value);
 }
+
+export function useOpenEntry(): (routeName: EntryRoute, id: string) => void {
+  const edition: ComputedRef<Edition> = useEntryEdition();
+  return (routeName: EntryRoute, id: string): void => {
+    openEntry.value = { routeName: routeName, id: id, edition: edition.value };
+  };
+}

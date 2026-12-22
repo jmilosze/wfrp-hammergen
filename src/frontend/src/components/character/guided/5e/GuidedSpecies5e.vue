@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import TrappingNames from "../TrappingNames.vue";
-import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import SheetTable from "@/components/sheet/SheetTable.vue";
@@ -97,7 +96,7 @@ const languages = computed(() =>
       <dt class="font-semibold">Skills</dt>
       <dd class="flex flex-wrap gap-x-3">
         <span v-for="id in species === null ? [] : (context.generationProps.speciesSkills[species] ?? [])" :key="id">
-          {{ skillName(id) }} <EntryInfoButton :id="id" routeName="skill" />
+          <EntryInfoName :id="id" routeName="skill">{{ skillName(id) }}</EntryInfoName>
         </span>
       </dd>
       <dt class="font-semibold">Talents</dt>
@@ -111,7 +110,7 @@ const languages = computed(() =>
           <template v-for="(id, optionIndex) in entry.options" :key="optionIndex">
             {{ optionIndex > 0 ? " or " : "" }}
             <template v-if="id === RANDOM_TALENT">Random Talent</template>
-            <template v-else> {{ talentName(id) }} <EntryInfoButton :id="id" routeName="talent" /> </template>
+            <EntryInfoName v-else :id="id" routeName="talent">{{ talentName(id) }}</EntryInfoName>
           </template>
         </span>
       </dd>

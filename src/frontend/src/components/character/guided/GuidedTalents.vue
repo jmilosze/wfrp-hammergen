@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed, ref } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import FormRadio from "@/components/form/FormRadio.vue";
@@ -149,11 +150,11 @@ function show(row: SpeciesTalentRow): "fixed" | "pick" | "rolled" | "roll" | nul
           </label>
         </fieldset>
         <div v-if="show(row) === 'fixed'">
-          {{ nameOf(row.talent ?? "") }} <EntryInfoButton :id="row.talent ?? undefined" routeName="talent" />
+          <EntryInfoName :id="row.talent ?? undefined" routeName="talent">{{ nameOf(row.talent ?? "") }}</EntryInfoName>
         </div>
         <div v-else-if="show(row) === 'rolled'">
-          Random Talent: {{ nameOf(row.talent ?? "") }}
-          <EntryInfoButton :id="row.talent ?? undefined" routeName="talent" />
+          Random Talent:
+          <EntryInfoName :id="row.talent ?? undefined" routeName="talent">{{ nameOf(row.talent ?? "") }}</EntryInfoName>
         </div>
         <div v-else-if="show(row) === 'pick'" class="flex flex-wrap items-center gap-2">
           <span v-if="row.kind === 'random'">Random Talent: {{ nameOf(row.group ?? "") }}</span>

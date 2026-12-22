@@ -59,7 +59,7 @@ function onNumberInput(id: string, event: Event) {
   >
     <span class="flex-1 min-w-0">
       <span class="block">
-        <TextLink v-if="routeName" :routeName="routeName" :params="{ id: item.linkId ?? item.id }" noInfo>{{
+        <TextLink v-if="routeName" :routeName="routeName" :params="{ id: item.linkId ?? item.id }">{{
           item.name
         }}</TextLink>
         <span v-else class="font-semibold">{{ item.name }}</span>
