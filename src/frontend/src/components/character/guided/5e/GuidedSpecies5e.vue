@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import SheetTable from "@/components/sheet/SheetTable.vue";
@@ -61,25 +62,6 @@ const languages = computed(() =>
     ? ""
     : (props.context.generationProps.speciesLanguages[species.value] ?? []).map(skillName).join(", "),
 );
-const speciesSkills = computed(() =>
-  species.value === null
-    ? ""
-    : (props.context.generationProps.speciesSkills[species.value] ?? []).map(skillName).join(", "),
-);
-// The talents, with the Random Talents counted ("4 Random Talents") rather than listed one by one.
-const speciesTalents = computed(() => {
-  if (species.value === null) {
-    return "";
-  }
-  const entries = speciesTalentEntries(props.context.generationProps.speciesTalents[species.value] ?? []);
-  const random = entries.filter((x) => x.options.length === 1 && x.options[0] === RANDOM_TALENT).length;
-  return [
-    ...entries
-      .filter((x) => !(x.options.length === 1 && x.options[0] === RANDOM_TALENT))
-      .map((x) => x.options.map(talentName).join(" or ")),
-    ...(random === 0 ? [] : [random === 1 ? "1 Random Talent" : `${random} Random Talents`]),
-  ].join(", ");
-});
 </script>
 
 <template>
@@ -112,9 +94,26 @@ const speciesTalents = computed(() => {
       <dt class="font-semibold">Fluent languages</dt>
       <dd>{{ languages }}</dd>
       <dt class="font-semibold">Skills</dt>
-      <dd>{{ speciesSkills }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="id in species === null ? [] : (context.generationProps.speciesSkills[species] ?? [])" :key="id">
+          <EntryInfoName :id="id" routeName="skill">{{ skillName(id) }}</EntryInfoName>
+        </span>
+      </dd>
       <dt class="font-semibold">Talents</dt>
-      <dd>{{ speciesTalents }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span
+          v-for="(entry, index) in species === null
+            ? []
+            : speciesTalentEntries(context.generationProps.speciesTalents[species] ?? [])"
+          :key="index"
+        >
+          <template v-for="(id, optionIndex) in entry.options" :key="optionIndex">
+            {{ optionIndex > 0 ? " or " : "" }}
+            <template v-if="id === RANDOM_TALENT">Random Talent</template>
+            <EntryInfoName v-else :id="id" routeName="talent">{{ talentName(id) }}</EntryInfoName>
+          </template>
+        </span>
+      </dd>
     </dl>
   </div>
 </template>

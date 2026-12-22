@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EntryInfoButton from "@/components/ui/EntryInfoButton.vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import { computed, ref } from "vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import FormRadio from "@/components/form/FormRadio.vue";
@@ -143,10 +145,17 @@ function show(row: SpeciesTalentRow): "fixed" | "pick" | "rolled" | "roll" | nul
               @change="setOption(row, option)"
             />
             {{ nameOf(option) }}
+            <!-- After the radio, so the label still selects it. -->
+            <EntryInfoButton :id="option" routeName="talent" />
           </label>
         </fieldset>
-        <div v-if="show(row) === 'fixed'">{{ nameOf(row.talent ?? "") }}</div>
-        <div v-else-if="show(row) === 'rolled'">Random Talent: {{ nameOf(row.talent ?? "") }}</div>
+        <div v-if="show(row) === 'fixed'">
+          <EntryInfoName :id="row.talent ?? undefined" routeName="talent">{{ nameOf(row.talent ?? "") }}</EntryInfoName>
+        </div>
+        <div v-else-if="show(row) === 'rolled'">
+          Random Talent:
+          <EntryInfoName :id="row.talent ?? undefined" routeName="talent">{{ nameOf(row.talent ?? "") }}</EntryInfoName>
+        </div>
         <div v-else-if="show(row) === 'pick'" class="flex flex-wrap items-center gap-2">
           <span v-if="row.kind === 'random'">Random Talent: {{ nameOf(row.group ?? "") }}</span>
           <select
@@ -158,6 +167,7 @@ function show(row: SpeciesTalentRow): "fixed" | "pick" | "rolled" | "roll" | nul
             <option value="" disabled>{{ nameOf(row.group ?? "") }}: pick one</option>
             <option v-for="member in members(row)" :key="member" :value="member">{{ nameOf(member) }}</option>
           </select>
+          <EntryInfoButton :id="row.talent ?? row.group ?? undefined" routeName="talent" />
         </div>
         <div v-else-if="show(row) === 'roll'" class="flex flex-wrap items-center gap-2">
           <AppButton icon="lucide:dices" :disabled="!canRoll" @click="roll(row)">Roll a Random Talent</AppButton>
@@ -183,6 +193,7 @@ function show(row: SpeciesTalentRow): "fixed" | "pick" | "rolled" | "roll" | nul
               @change="entry.members.length === 0 ? takeCareerTalent(entry.id) : takeCareerGroup(entry.id)"
             />
             {{ nameOf(entry.id) }}
+            <EntryInfoButton :id="entry.id" routeName="talent" />
           </label>
           <select
             v-if="entry.members.length > 0 && careerGroup === entry.id"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import EntryInfoName from "@/components/ui/EntryInfoName.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import SheetTable from "@/components/sheet/SheetTable.vue";
 import SheetSelect from "@/components/sheet/SheetSelect.vue";
@@ -78,27 +79,21 @@ const bonusXp = computed(() =>
 );
 const fateResilience = computed(() => (species.value === null ? null : speciesFateResilience4e(species.value)));
 const skillName = (id: string) => props.context.skills.find((x) => x.id === id)?.name ?? id;
-const talentName = (id: string) =>
-  id === RANDOM_TALENT ? "Random Talent" : (props.context.talents.find((x) => x.id === id)?.name ?? id);
+const talentName = (id: string) => props.context.talents.find((x) => x.id === id)?.name ?? id;
 
-const speciesSkills = computed(() =>
-  species.value === null
-    ? ""
-    : (props.context.generationProps.speciesSkills[species.value] ?? []).map(skillName).join(", "),
+const skillIds = computed(() =>
+  species.value === null ? [] : (props.context.generationProps.speciesSkills[species.value] ?? []),
 );
-// The talents, with the Random Talents counted ("2 Random Talents") rather than listed one by one.
-const speciesTalents = computed(() => {
-  if (species.value === null) {
-    return "";
-  }
-  const entries = speciesTalentEntries(props.context.generationProps.speciesTalents[species.value] ?? []);
-  const random = entries.filter((x) => x.options.length === 1 && x.options[0] === RANDOM_TALENT).length;
-  return [
-    ...entries
-      .filter((x) => !(x.options.length === 1 && x.options[0] === RANDOM_TALENT))
-      .map((x) => x.options.map(talentName).join(" or ")),
-    ...(random === 0 ? [] : [random === 1 ? "1 Random Talent" : `${random} Random Talents`]),
-  ].join(", ");
+// The Random Talents are counted ("2 Random Talents") rather than listed one by one.
+const talentEntries = computed(() =>
+  species.value === null ? [] : speciesTalentEntries(props.context.generationProps.speciesTalents[species.value] ?? []),
+);
+const namedTalents = computed(() =>
+  talentEntries.value.filter((x) => !(x.options.length === 1 && x.options[0] === RANDOM_TALENT)),
+);
+const randomTalents = computed(() => {
+  const count = talentEntries.value.length - namedTalents.value.length;
+  return count === 0 ? "" : count === 1 ? "1 Random Talent" : `${count} Random Talents`;
 });
 </script>
 
@@ -138,9 +133,21 @@ const speciesTalents = computed(() => {
     </p>
     <dl class="mt-2 grid gap-x-3 gap-y-1 @md:grid-cols-[auto_1fr]">
       <dt class="font-semibold">Skills</dt>
-      <dd>{{ speciesSkills }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="id in skillIds" :key="id">
+          <EntryInfoName :id="id" routeName="skill">{{ skillName(id) }}</EntryInfoName>
+        </span>
+      </dd>
       <dt class="font-semibold">Talents</dt>
-      <dd>{{ speciesTalents }}</dd>
+      <dd class="flex flex-wrap gap-x-3">
+        <span v-for="(entry, index) in namedTalents" :key="index">
+          <template v-for="(id, optionIndex) in entry.options" :key="optionIndex">
+            {{ optionIndex > 0 ? " or " : "" }}
+            <EntryInfoName :id="id" routeName="talent">{{ talentName(id) }}</EntryInfoName>
+          </template>
+        </span>
+        <span v-if="randomTalents !== ''">{{ randomTalents }}</span>
+      </dd>
     </dl>
   </div>
 </template>
