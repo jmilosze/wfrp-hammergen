@@ -9,12 +9,13 @@ import { Character } from "./character.ts";
 import { GenerationProps, GenerationProps5e } from "./generation/shared/generationProps.ts";
 import { EntityGroupMap, resolveEntityGroups } from "./generation/shared/groups.ts";
 import { rulesFor } from "./rules/rules.ts";
+import { findStarSign } from "./starSign.ts";
 
-// randomSpecies: a talent the species may get from the Random Talents table.
-export type Mark = "career" | "species" | "randomSpecies" | "class";
+// randomSpecies: a talent the species may get from the Random Talents table. starSign: the talent the star sign gives.
+export type Mark = "career" | "species" | "randomSpecies" | "starSign" | "class";
 
 // The marks in the order the pickers show them.
-export const markList: Mark[] = ["career", "species", "randomSpecies", "class"];
+export const markList: Mark[] = ["career", "species", "randomSpecies", "starSign", "class"];
 
 export function printMark(mark: Mark): string {
   switch (mark) {
@@ -24,6 +25,8 @@ export function printMark(mark: Mark): string {
       return "Species";
     case "randomSpecies":
       return "Species (Random)";
+    case "starSign":
+      return "Star sign";
     case "class":
       return "Class";
   }
@@ -124,7 +127,8 @@ export function skillMarks(
 }
 
 // Career talents come from the current level, and in 5e also from the lower levels the character went through. Species
-// talents are the species' talents and choices, and the Random Talents table when the species gets Random Talents.
+// talents are the species' talents and choices, and the Random Talents table when the species gets Random Talents. The
+// star sign's talent is any member of its group (Craftsman).
 export function talentMarks(
   character: Character,
   current: CurrentCareer | undefined,
@@ -148,6 +152,10 @@ export function talentMarks(
       groups,
     ).filter((id) => !marks.get(id)?.has("species"));
     addMarks(marks, randomTalents, "randomSpecies");
+  }
+  const starSignTalent = findStarSign(generationProps.starSigns, character.starSign)?.outcome.talent ?? "";
+  if (starSignTalent !== "") {
+    addMarks(marks, expandIds([starSignTalent], groups), "starSign");
   }
   return marks;
 }

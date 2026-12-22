@@ -41,6 +41,7 @@ function finished(): GuidedState4e {
       advances: { ...zeroAttributes(), WS: 3, S: 2 },
       extraFate: 1,
     },
+    starSign: { roll: null, starSign: "", talent: null },
     skills: {
       species: {
         sp1: { skill: "sp1", advances: 5 },
@@ -108,11 +109,27 @@ describe("guided4e", () => {
     ]);
   });
 
+  test("the star sign: keeping the roll gives 25 XP, a sign gives its talent and characteristics", () => {
+    const state = finished();
+    state.starSign = { roll: { roll: 60, outcomeRoll: 3, id: "witchling-a" }, starSign: null, talent: null };
+    expect(guidedStepDone4e("starSign", state, context)).toBe(false);
+    state.starSign.starSign = "witchling-a";
+    const kept = completeChoices4e(state, context);
+    expect(kept?.starSign).toEqual({ starSign: "witchling-a", talent: "t4b" });
+    expect(kept?.bonusXp).toBe(70 + 25);
+    expect(guidedPreview4e(state, context)?.getTotalAttributes().S).toBe(
+      (guidedPreview4e(finished(), context)?.getTotalAttributes().S ?? 0) - 3,
+    );
+    state.starSign.starSign = "big-cross";
+    expect(completeChoices4e(state, context)?.starSign).toEqual({ starSign: "big-cross", talent: null });
+    expect(completeChoices4e(state, context)?.bonusXp).toBe(70);
+  });
+
   test("the career roll gives +50 XP for the first roll and +25 XP for one of three", () => {
     const state = finished();
     state.careerRolls = [{ roll: 96, species: HUMAN, career: "soldier" }];
     state.career = { fromRoll: 0 };
-    expect(guidedBonusXp4e(state)).toEqual({ species: 20, career: 50, attributes: 50 });
+    expect(guidedBonusXp4e(state)).toEqual({ species: 20, career: 50, attributes: 50, starSign: 0 });
     state.careerRolls.push(
       { roll: 10, species: HUMAN, career: "priest" },
       { roll: 11, species: HUMAN, career: "priest" },

@@ -4,11 +4,11 @@ import WizardFrame, { WizardStep } from "@/components/wizard/WizardFrame.vue";
 import { CreationChoices5e } from "@/services/wh/character/generation/5e/creation5e.ts";
 import {
   completeChoices5e,
-  GUIDED_STEPS_5E,
   GuidedContext5e,
   GuidedState5e,
   GuidedStep5e,
   guidedStepDone5e,
+  guidedSteps5e,
   newGuidedState5e,
   revalidate5e,
 } from "@/services/wh/character/generation/5e/guided5e.ts";
@@ -22,6 +22,7 @@ import GuidedDetails5e from "./GuidedDetails5e.vue";
 import GuidedSummary5e from "./GuidedSummary5e.vue";
 import GuidedPreview5e from "./GuidedPreview5e.vue";
 import GuidedHelp5e from "./GuidedHelp5e.vue";
+import GuidedStarSign from "@/components/character/guided/GuidedStarSign.vue";
 
 // 5e guided creation in the wizard frame. The state is the page's (v-model), so closing the wizard and coming back
 // resumes it. After every change the later choices are checked against the earlier ones. Finish hands the choices to
@@ -40,7 +41,7 @@ watch(state, revalidate, { deep: true, immediate: true });
 watch(() => props.context, revalidate);
 
 const steps = computed<WizardStep<GuidedStep5e>[]>(() =>
-  GUIDED_STEPS_5E.map((x) => ({
+  guidedSteps5e(state.value).map((x) => ({
     id: x.id,
     title: x.title,
     done: guidedStepDone5e(x.id, state.value, props.context),
@@ -77,6 +78,14 @@ function stepIs(step: GuidedStep5e): boolean {
       :allow4eLocked="allow4eLocked"
     />
     <GuidedCharacteristics5e v-else-if="stepIs('characteristics')" v-model:state="state" :context="context" />
+    <GuidedStarSign
+      v-else-if="stepIs('starSign')"
+      v-model="state.starSign"
+      :starSigns="context.generationProps.starSigns"
+      :talents="context.talents"
+      :talentGroupMap="context.talentGroupMap"
+      :bonusXp="0"
+    />
     <GuidedSkills5e v-else-if="stepIs('skills')" v-model:state="state" :context="context" />
     <GuidedTalents5e v-else-if="stepIs('talents')" v-model:state="state" :context="context" />
     <GuidedTrappings5e v-else-if="stepIs('trappings')" v-model:state="state" :context="context" />

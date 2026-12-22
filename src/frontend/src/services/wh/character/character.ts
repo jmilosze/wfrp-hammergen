@@ -31,6 +31,7 @@ import { DEFAULT_UNORDERED_KEYS, isEqualEntity } from "@/utils/equal.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { Mutation } from "@/services/wh/content/mutation.ts";
 import { Trait } from "@/services/wh/content/trait.ts";
+import { findStarSign, StarSign } from "./starSign.ts";
 
 const API_BASE_PATH = "/api/wh/character";
 
@@ -51,6 +52,7 @@ export interface CharacterApiData {
   currentExp: number;
   careerTicks: number;
   allow4e: boolean;
+  starSign: string;
   sin: number;
   corruption: number;
   status: StatusTier;
@@ -99,6 +101,8 @@ export class Character extends WhEntity {
   currentExp: number;
   careerTicks: number;
   allow4e: boolean;
+  // An outcome id of the Star Sign Table (starSign.ts); empty for none.
+  starSign: string;
   sin: number;
   corruption: number;
   status: StatusTier;
@@ -120,6 +124,7 @@ export class Character extends WhEntity {
     talents: Record<string, { number: number; value: CharacterModifiers }>;
     mutations: Record<string, { value: CharacterModifiers }>;
     traits: Record<string, { value: CharacterModifiers }>;
+    starSign: Attributes;
   };
 
   constructor({
@@ -142,6 +147,7 @@ export class Character extends WhEntity {
     currentExp = 0,
     careerTicks = 0,
     allow4e = false,
+    starSign = "",
     sin = 0,
     corruption = 0,
     status = StatusTier.Brass,
@@ -165,6 +171,7 @@ export class Character extends WhEntity {
       talents: {} as Record<string, { number: number; value: CharacterModifiers }>,
       mutations: {} as Record<string, { value: CharacterModifiers }>,
       traits: {} as Record<string, { value: CharacterModifiers }>,
+      starSign: zeroAttributes(),
     },
   } = {}) {
     super({ id, ownerId, visibility, name, description, source });
@@ -183,6 +190,7 @@ export class Character extends WhEntity {
     this.currentExp = currentExp;
     this.careerTicks = careerTicks;
     this.allow4e = allow4e;
+    this.starSign = starSign;
     this.sin = sin;
     this.corruption = corruption;
     this.status = status;
@@ -368,8 +376,17 @@ export class Character extends WhEntity {
     return sumAttributes(talentAttributes, mutationAttributes, traitAttributes);
   }
 
+  getStarSignAttributes(): Attributes {
+    return this.modifiers.starSign;
+  }
+
   getTotalAttributes(): Attributes {
-    return sumAttributes(sumAttributes(this.getBaseAttributes(), this.attributeAdvances), this.getModifierAttributes());
+    return sumAttributes(
+      this.getBaseAttributes(),
+      this.attributeAdvances,
+      this.getModifierAttributes(),
+      this.getStarSignAttributes(),
+    );
   }
 
   // getEffectRanks counts an effect over talents (per rank taken), mutations and traits.
@@ -584,6 +601,12 @@ export class Character extends WhEntity {
     }
   }
 
+  hydrateStarSignModifiers(starSigns: StarSign[]): void {
+    this.modifiers.starSign = copyAttributes(
+      findStarSign(starSigns, this.starSign)?.outcome.attributes ?? zeroAttributes(),
+    );
+  }
+
   hydrateAllModifiers(referenceData: { talents?: Talent[]; mutations?: Mutation[]; traits?: Trait[] }): void {
     if (referenceData.talents) {
       this.hydrateTalentModifiers(referenceData.talents);
@@ -619,6 +642,7 @@ export function apiResponseToModel(characterApi: CharacterApiResponse<CharacterA
     currentExp: characterApi.object.currentExp,
     careerTicks: characterApi.object.careerTicks,
     allow4e: characterApi.object.allow4e,
+    starSign: characterApi.object.starSign,
     sin: characterApi.object.sin,
     corruption: characterApi.object.corruption,
     status: characterApi.object.status,
@@ -662,6 +686,7 @@ export function modelToApi(character: Character): CharacterApiData {
     currentExp: character.currentExp,
     careerTicks: character.careerTicks,
     allow4e: character.allow4e,
+    starSign: character.starSign,
     sin: character.sin,
     corruption: character.corruption,
     status: character.status,

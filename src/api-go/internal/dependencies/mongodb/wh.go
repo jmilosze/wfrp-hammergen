@@ -218,7 +218,7 @@ func (s *WhDbService) Delete(ctx context.Context, t warhammer.WhType, e warhamme
 }
 
 func (s *WhDbService) Retrieve(ctx context.Context, t warhammer.WhType, userIds []string, sharedUserIds []string, filter warhammer.WhFilter) ([]*warhammer.Wh, error) {
-	andConditions := bson.A{allAllowedOwnersQuery(userIds, sharedUserIds)}
+	andConditions := bson.A{allAllowedOwnersQuery(userIds, sharedUserIds, filter.ExcludePublic)}
 
 	if filter.Edition != "" {
 		andConditions = append(andConditions, editionQuery(t, filter.Edition))
@@ -241,7 +241,15 @@ func (s *WhDbService) Retrieve(ctx context.Context, t warhammer.WhType, userIds 
 		}
 	}
 
-	cur, err := s.Collections[t].Find(ctx, bson.M{"$and": andConditions}, retrieveOptions(t, filter.Edition))
+	return s.find(ctx, t, bson.M{"$and": andConditions}, retrieveOptions(t, filter.Edition), filter.Edition)
+}
+
+func (s *WhDbService) RetrievePublic(ctx context.Context, t warhammer.WhType) ([]*warhammer.Wh, error) {
+	return s.find(ctx, t, bson.M{"visibility": int(warhammer.VisibilityPublic)}, options.Find(), "")
+}
+
+func (s *WhDbService) find(ctx context.Context, t warhammer.WhType, query bson.M, opts *options.FindOptionsBuilder, e warhammer.Edition) ([]*warhammer.Wh, error) {
+	cur, err := s.Collections[t].Find(ctx, query, opts)
 
 	if cur != nil {
 		defer cur.Close(ctx)
@@ -260,7 +268,7 @@ func (s *WhDbService) Retrieve(ctx context.Context, t warhammer.WhType, userIds 
 			return nil, fmt.Errorf("failed to decode wh: %w", err)
 		}
 
-		wh, err := whDocToWh(&doc, t, filter.Edition)
+		wh, err := whDocToWh(&doc, t, e)
 		if err != nil {
 			return nil, fmt.Errorf("failed to convert doc to wh: %w", err)
 		}
@@ -292,9 +300,10 @@ func idsQuery(whIds []string) (bson.M, error) {
 	return bson.M{"_id": bson.M{"$in": ids}}, nil
 }
 
-func allAllowedOwnersQuery(userIds []string, sharedUserIds []string) bson.M {
-	allowedConditions := bson.A{
-		bson.M{"visibility": int(warhammer.VisibilityPublic)},
+func allAllowedOwnersQuery(userIds []string, sharedUserIds []string, excludePublic bool) bson.M {
+	allowedConditions := bson.A{}
+	if !excludePublic {
+		allowedConditions = append(allowedConditions, bson.M{"visibility": int(warhammer.VisibilityPublic)})
 	}
 
 	if len(userIds) > 0 {
@@ -311,6 +320,12 @@ func allAllowedOwnersQuery(userIds []string, sharedUserIds []string) bson.M {
 		allowedConditions = append(allowedConditions, sharedFilter)
 	}
 
+	if excludePublic {
+		return bson.M{"$and": bson.A{
+			bson.M{"$or": allowedConditions},
+			bson.M{"visibility": bson.M{"$ne": int(warhammer.VisibilityPublic)}},
+		}}
+	}
 	return bson.M{"$or": allowedConditions}
 }
 

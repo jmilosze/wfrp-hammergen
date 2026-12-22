@@ -4,6 +4,7 @@ import { Skill } from "@/services/wh/content/skill.ts";
 import { Talent } from "@/services/wh/content/talent.ts";
 import { GenerationProps } from "@/services/wh/character/generation/shared/generationProps.ts";
 import { GuidedContext4e } from "./guided4e.ts";
+import { testStarSigns } from "@/services/wh/character/fixturesStarSigns.ts";
 
 export const testSkills4e = [...ids("s", 1, 22), ...ids("sp", 1, 8)].map((id) => new Skill({ id, name: id }));
 
@@ -20,6 +21,7 @@ export const genProps4e: GenerationProps = {
   ],
   speciesTalents: { [SpeciesWithRegion.HumanReikland]: ["doomed", "random", "random"] },
   speciesSkills: { [SpeciesWithRegion.HumanReikland]: ids("sp", 1, 8) },
+  starSigns: testStarSigns,
 };
 
 // A guided creation context with the test skills, talents and generation data; careers and items as given.

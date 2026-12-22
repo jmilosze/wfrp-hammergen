@@ -1,9 +1,10 @@
-// Generation data (species skills/talents, Random Talents, class trappings, career tables) served by the API per
-// edition.
+// Generation data (species skills/talents, Random Talents, class trappings, career tables, star signs) served by the
+// API per edition.
 import { RandomTalents } from "./talents.ts";
 import { RollTable } from "./rollTables.ts";
 import { AxiosInstance } from "axios";
 import { CareerClass } from "@/services/wh/content/career.ts";
+import { StarSign } from "@/services/wh/character/starSign.ts";
 
 export interface GenerationProps {
   // By career class; not every class has class trappings.
@@ -14,6 +15,8 @@ export interface GenerationProps {
   speciesSkills: Partial<Record<string, string[]>>;
   // The Random Class and Career Table of each species the Species Table gives (ids are careers).
   careerTable: Partial<Record<string, RollTable>>;
+  // The Star Sign Table: stored with the 4e data, served with both (5e characters use it with Allow 4e content).
+  starSigns: StarSign[];
 }
 
 // 5e generation data adds each species' fluent languages (+30 each).

@@ -9,6 +9,7 @@ import { Attributes } from "@/services/wh/core/attributes.ts";
 import { IdNumberValue, mergeEntries } from "@/utils/idNumberValue.ts";
 import { generateStatusAndStanding } from "@/services/wh/character/generation/shared/status.ts";
 import { fateResilience4e } from "./fate4e.ts";
+import { addStarSignTalent, StarSignChoice } from "@/services/wh/character/starSign.ts";
 
 // The choices and kept rolls of 4e level 1 creation.
 export interface CreationChoices4e {
@@ -31,6 +32,8 @@ export interface CreationChoices4e {
   speciesTalents: string[];
   // A rank of a level 1 career talent; null only when the career has none left to take.
   careerTalent: string | null;
+  // The optional star sign (Archives of the Empire II, p. 39), after the characteristics.
+  starSign: StarSignChoice;
   // Rolled: the class trappings and the career trappings.
   classTrappings: IdNumberValue[];
   careerTrappings: { carried: IdNumberValue[]; stored: IdNumberValue[] };
@@ -50,6 +53,7 @@ export function buildCharacter4e(choices: CreationChoices4e): Character {
   if (choices.careerTalent !== null) {
     talents[choices.careerTalent] = (talents[choices.careerTalent] ?? 0) + 1;
   }
+  addStarSignTalent(talents, choices.starSign);
   const skills = { ...choices.speciesSkills };
   for (const [skill, count] of Object.entries(choices.careerSkillAdvances)) {
     skills[skill] = (skills[skill] ?? 0) + count;
@@ -75,6 +79,7 @@ export function buildCharacter4e(choices: CreationChoices4e): Character {
     gold: choices.coins[2],
     attributeRolls: choices.attributeRolls,
     attributeAdvances: choices.attributeAdvances,
+    starSign: choices.starSign.starSign,
     carriedItems: mergeEntries([...choices.classTrappings, ...choices.careerTrappings.carried]),
     storedItems: choices.careerTrappings.stored,
     skills: skills,

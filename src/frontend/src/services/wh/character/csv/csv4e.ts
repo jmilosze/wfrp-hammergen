@@ -3,14 +3,14 @@ import { CharacterFull } from "@/services/wh/character/characterFull.ts";
 import { csvStr } from "./csv.ts";
 
 export function characterFullToCsv4e(characterFull: CharacterFull): string {
-  let csv = "Name,Species,Career,Class,Status,,,,,,\n";
+  let csv = "Name,Species,Career,Class,Status,Star Sign,,,,,\n";
   csv += csvStr(characterFull.name) + ",";
   csv += csvStr(characterFull.species) + ",";
   const career = characterFull.currentCareer;
   csv += (career ? csvStr(`${career.name} (${career.levelName})`) : "") + ",";
   csv += (career ? csvStr(career.className) : "") + ",";
   csv += csvStr(characterFull.status + " " + characterFull.standing) + ",";
-  csv += ",,,,,\n";
+  csv += csvStr(characterFull.starSign) + ",,,,,\n";
 
   csv += "Past Careers,";
   csv += csvStr(characterFull.pastCareers.map((x) => x.name).join(", ")) + ",";

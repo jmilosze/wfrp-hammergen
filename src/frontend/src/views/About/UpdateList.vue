@@ -13,6 +13,17 @@ const showAll = ref(false);
   <PageHeader title="Updates" />
   <section>
     <h2 class="mt-6 mb-2 text-2xl font-semibold">2026</h2>
+    <UpdateEntry date="8 Dec 2026" title="Star signs">
+      <p>
+        Characters can now have a star sign, an optional rule of
+        <TextLink href="https://cubicle7games.com/wfrp-archives-of-the-empire-ii">
+          Archives of the Empire: Volume II
+        </TextLink>
+        (4th Edition). Pick one on the character sheet, roll it in guided creation (keeping the roll gives 25 XP in 4th
+        Edition), or tick Star sign in the generator. The sign's characteristic changes show as their own row, and its
+        talent is added as a talent rank. 5th Edition characters can have one when they allow 4e content.
+      </p>
+    </UpdateEntry>
     <UpdateEntry date="4 Dec 2026" title="4th Edition careers for 5th Edition characters">
       <p>
         The 5th Edition generator and guided creation can now offer Hammergen's 4th Edition careers that have no 5th

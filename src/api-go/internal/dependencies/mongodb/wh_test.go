@@ -50,7 +50,7 @@ func TestIdsQuery(t *testing.T) {
 
 func TestAllAllowedOwnersQuery(t *testing.T) {
 	t.Run("anonymous user with no shared accounts", func(t *testing.T) {
-		got := allAllowedOwnersQuery([]string{}, []string{})
+		got := allAllowedOwnersQuery([]string{}, []string{}, false)
 		expected := bson.M{
 			"$or": bson.A{
 				bson.M{"visibility": int(warhammer.VisibilityPublic)},
@@ -62,7 +62,7 @@ func TestAllAllowedOwnersQuery(t *testing.T) {
 	})
 
 	t.Run("authenticated user with no shared accounts", func(t *testing.T) {
-		got := allAllowedOwnersQuery([]string{"user1"}, []string{})
+		got := allAllowedOwnersQuery([]string{"user1"}, []string{}, false)
 		expected := bson.M{
 			"$or": bson.A{
 				bson.M{"visibility": int(warhammer.VisibilityPublic)},
@@ -75,7 +75,7 @@ func TestAllAllowedOwnersQuery(t *testing.T) {
 	})
 
 	t.Run("authenticated user with shared accounts", func(t *testing.T) {
-		got := allAllowedOwnersQuery([]string{"user1"}, []string{"shared1", "shared2"})
+		got := allAllowedOwnersQuery([]string{"user1"}, []string{"shared1", "shared2"}, false)
 		expected := bson.M{
 			"$or": bson.A{
 				bson.M{"visibility": int(warhammer.VisibilityPublic)},
@@ -86,6 +86,27 @@ func TestAllAllowedOwnersQuery(t *testing.T) {
 						bson.M{"visibility": int(warhammer.VisibilityShared)},
 					},
 				},
+			},
+		}
+		if !reflect.DeepEqual(got, expected) {
+			t.Errorf("got %v, want %v", got, expected)
+		}
+	})
+
+	t.Run("excluding public documents", func(t *testing.T) {
+		got := allAllowedOwnersQuery([]string{"user1"}, []string{"shared1"}, true)
+		expected := bson.M{
+			"$and": bson.A{
+				bson.M{"$or": bson.A{
+					bson.M{"ownerid": bson.M{"$in": []string{"user1"}}},
+					bson.M{
+						"$and": bson.A{
+							bson.M{"ownerid": bson.M{"$in": []string{"shared1"}}},
+							bson.M{"visibility": int(warhammer.VisibilityShared)},
+						},
+					},
+				}},
+				bson.M{"visibility": bson.M{"$ne": int(warhammer.VisibilityPublic)}},
 			},
 		}
 		if !reflect.DeepEqual(got, expected) {

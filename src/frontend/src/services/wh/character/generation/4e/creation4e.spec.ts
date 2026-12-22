@@ -4,6 +4,7 @@ import { SpeciesWithRegion } from "@/services/wh/core/species.ts";
 import { StatusTier } from "@/services/wh/content/career.ts";
 import { zeroAttributes } from "@/services/wh/core/attributes.ts";
 import { buildCharacter4e, CreationChoices4e } from "./creation4e.ts";
+import { NO_STAR_SIGN } from "@/services/wh/character/starSign.ts";
 
 describe("buildCharacter4e", () => {
   const choices: CreationChoices4e = {
@@ -19,6 +20,7 @@ describe("buildCharacter4e", () => {
     careerSkillAdvances: { s1: 10, s2: 30 },
     speciesTalents: ["doomed", "rand1"],
     careerTalent: "t1a",
+    starSign: NO_STAR_SIGN,
     classTrappings: [{ id: "clothing", number: 1, value: "" }],
     careerTrappings: {
       carried: [
@@ -55,6 +57,16 @@ describe("buildCharacter4e", () => {
     expect(character.storedItems).toEqual([{ id: "command", number: 1, value: "Crew" }]);
     expect(character.spentExp).toBe(0);
     expect(character.currentExp).toBe(95);
+  });
+
+  test("a star sign sets the sign and adds a rank of its talent", () => {
+    const character = buildCharacter4e({ ...choices, starSign: { starSign: "witchling-b", talent: "t1a" } });
+    expect(character.starSign).toBe("witchling-b");
+    expect(character.talents).toEqual({ doomed: 1, rand1: 1, t1a: 2 });
+    const withoutTalent = buildCharacter4e({ ...choices, starSign: { starSign: "big-cross", talent: null } });
+    expect(withoutTalent.starSign).toBe("big-cross");
+    expect(withoutTalent.talents).toEqual({ doomed: 1, rand1: 1, t1a: 1 });
+    expect(buildCharacter4e(choices).starSign).toBe("");
   });
 
   test("a career talent the species already gives adds a rank", () => {

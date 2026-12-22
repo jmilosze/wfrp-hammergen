@@ -6,6 +6,7 @@ import {
   printAttributeName,
   setAttributeValue,
   sumAttributes,
+  zeroAttributes,
 } from "@/services/wh/core/attributes.ts";
 import FormInput from "@/components/form/FormInput.vue";
 import { computed } from "vue";
@@ -23,6 +24,8 @@ const props = defineProps<{
   // Step of the advance inputs (5 in 5e, where an Advance adds +5).
   advanceStep?: number;
   otherAttributes: Attributes;
+  // The star sign's characteristic modifiers; no Star sign row when the character has no sign.
+  starSignAttributes?: Attributes;
   rollsValidationStatus: ValidationStatus;
   advancesValidationStatus: ValidationStatus;
   disabled?: boolean;
@@ -34,7 +37,13 @@ const attributeRolls = defineModel<Attributes>("attributeRolls", { required: tru
 const attributeAdvances = defineModel<Attributes>("attributeAdvances", { required: true });
 
 const total = computed(() => {
-  return sumAttributes(attributeRolls.value, attributeAdvances.value, props.otherAttributes, props.speciesAttributes);
+  return sumAttributes(
+    attributeRolls.value,
+    attributeAdvances.value,
+    props.otherAttributes,
+    props.speciesAttributes,
+    props.starSignAttributes ?? zeroAttributes(),
+  );
 });
 
 const thClass = ["px-2", "py-2", "border-b", "border-neutral-300", "text-left"];
@@ -67,6 +76,7 @@ type Row = {
 const rows = computed((): Row[] => [
   { label: "Rolls", values: attributeRolls.value, update: updateRolls },
   { label: "Racial", values: props.speciesAttributes },
+  ...(props.starSignAttributes === undefined ? [] : [{ label: "Star sign", values: props.starSignAttributes }]),
   { label: "Other", values: props.otherAttributes },
   {
     label: "Advances",
